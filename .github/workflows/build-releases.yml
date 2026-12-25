@@ -134,7 +134,5 @@ jobs:
               release-assets/SoulDungeon-Windows.exe \
               release-assets/SoulDungeon-iOS.ipa \
               --title "Soul Dungeon — Windows (.exe) & iOS (.ipa)" \
-              --notes "Bản build tự động gồm:
-- **SoulDungeon-Windows.exe**: Bản Windows Portable (chạy trực tiếp không cần cài đặt).
-- **SoulDungeon-iOS.ipa**: Bản iOS unsigned (cài lên iPhone/iPad qua Sideloadly, AltStore, SideStore hoặc TrollStore)."
+              --notes "Automated build: SoulDungeon-Windows.exe (Windows Portable) & SoulDungeon-iOS.ipa (iOS unsigned for Sideloadly/AltStore/TrollStore)."
           fi
