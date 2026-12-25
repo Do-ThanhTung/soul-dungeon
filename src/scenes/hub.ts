@@ -954,11 +954,18 @@ export class HubScene implements Scene {
 
     const mv = this.input.getMoveVector();
     const speed = 104;
-    if (Math.hypot(mv.x, mv.y) > 0.05) {
+    const isMoving = Math.hypot(mv.x, mv.y) > 0.05;
+    if (isMoving) {
       this.playerX += mv.x * speed * dt;
       this.playerY += mv.y * speed * dt;
       this.facingLeft = mv.x < -0.05 ? true : mv.x > 0.05 ? false : this.facingLeft;
       this.walkAnim += dt * 12;
+    }
+
+    const hubSheet = this.assets.animBank.get(this.heroId);
+    if (hubSheet) {
+      hubSheet.play(isMoving ? 'run' : 'idle');
+      hubSheet.update(dt);
     }
 
     const pos = { x: this.playerX, y: this.playerY };
@@ -998,6 +1005,7 @@ export class HubScene implements Scene {
       }
     }
 
+    this.room.update(dt);
     this.camera.update(dt, this.playerX, this.playerY);
     this.input.endFrame();
   }
@@ -1081,25 +1089,38 @@ export class HubScene implements Scene {
     const petSkin = getPetSkin(pet, this.save.getSelectedPetSkinId(pet.id));
     const petSp = this.assets.get(petSkin.spriteKey);
     if (petSp) {
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(this.petX), Math.round(this.petY) + 5, 4.5, 2, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.drawImage(petSp, Math.round(this.petX) - 7, Math.round(this.petY) - 7, 14, 14);
     }
 
-    // Active Hero with selected skin & 2-frame idle
+    // Active Hero: AnimatedSheet (run/idle) with fallback to procedural sprite
     const hero = getCharacterById(this.heroId);
     const skin = getHeroSkin(hero, this.skinId);
-    const frameSuffix = Math.floor(this.animTime * 2.4) % 2 === 1 ? '_f2' : '';
-    const heroSp = this.assets.get(`${skin.spriteKey}${frameSuffix}`) ?? this.assets.get(skin.spriteKey);
     const px = Math.round(this.playerX);
     const py = Math.round(this.playerY);
-    const bob = Math.round(Math.abs(Math.sin(this.walkAnim)) * 1.3);
+    const hubSheet = this.assets.animBank.get(hero.id);
 
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.fillRect(px - 5, py + 5, 10, 3);
-    ctx.save();
-    ctx.translate(px, py - bob);
-    if (this.facingLeft) ctx.scale(-1, 1);
-    if (heroSp) ctx.drawImage(heroSp, -8, -8, 16, 16);
-    ctx.restore();
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(px, py + 6, 6.2, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (hubSheet && this.skinId === 'default') {
+      const scale = Math.min(0.62, Math.max(0.46, 21 / hubSheet.atlas.frameWidth));
+      hubSheet.draw(ctx, px, py + 7, this.facingLeft, scale);
+    } else {
+      const frameSuffix = Math.floor(this.animTime * 2.4) % 2 === 1 ? '_f2' : '';
+      const heroSp = this.assets.get(`${skin.spriteKey}${frameSuffix}`) ?? this.assets.get(skin.spriteKey);
+      const bob = Math.round(Math.abs(Math.sin(this.walkAnim)) * 1.3);
+      ctx.save();
+      ctx.translate(px, py - bob);
+      if (this.facingLeft) ctx.scale(-1, 1);
+      if (heroSp) ctx.drawImage(heroSp, -8, -8, 16, 16);
+      ctx.restore();
+    }
 
     // Draw [E] prompt on nearest interactable
     for (const it of this.interactables) {

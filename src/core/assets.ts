@@ -960,10 +960,15 @@ function createProceduralSprites(): Record<string, HTMLCanvasElement> {
 }
 
 import { CUSTOM_SPRITES } from '../data/assetsManifest';
+import { CHARACTERS } from '../data/characters';
+import { AnimationBank, type AnimatedSheet } from './animation';
 import { createStep4Sprites } from './spritesStep4';
 
 export class AssetManager {
   private sprites = new Map<string, SpriteSource>();
+  public readonly animBank = new AnimationBank('/assets');
+  private flashCanvas: HTMLCanvasElement;
+  private flashCtx: CanvasRenderingContext2D | null;
 
   constructor() {
     const procedural = createProceduralSprites();
@@ -974,7 +979,14 @@ export class AssetManager {
     for (const [key, canvas] of Object.entries(step4)) {
       this.sprites.set(key, canvas);
     }
+    this.flashCanvas = document.createElement('canvas');
+    this.flashCanvas.width = 64;
+    this.flashCanvas.height = 64;
+    this.flashCtx = this.flashCanvas.getContext('2d');
+
     this.loadManifestOverrides();
+    // Non-blocking background preload of all 16 Soul Knight character sprite sheets
+    void this.animBank.preload(CHARACTERS.map((c) => c.id));
   }
 
   private loadManifestOverrides(): void {
@@ -991,5 +1003,54 @@ export class AssetManager {
 
   public get(key: string): SpriteSource | undefined {
     return this.sprites.get(key);
+  }
+
+  /** Renders a crisp white silhouette hit-flash matching the exact AnimatedSheet frame (zero per-frame allocations). */
+  public drawSheetWhiteFlash(
+    ctx: CanvasRenderingContext2D,
+    sheet: AnimatedSheet,
+    x: number,
+    y: number,
+    facingLeft: boolean,
+    scale: number,
+    alpha = 0.85
+  ): void {
+    const fctx = this.flashCtx;
+    if (!fctx) return;
+    const fw = sheet.atlas.frameWidth;
+    const fh = sheet.atlas.frameHeight;
+    if (this.flashCanvas.width < fw || this.flashCanvas.height < fh) {
+      this.flashCanvas.width = Math.max(64, fw);
+      this.flashCanvas.height = Math.max(64, fh);
+    }
+    fctx.setTransform(1, 0, 0, 1, 0, 0);
+    fctx.clearRect(0, 0, this.flashCanvas.width, this.flashCanvas.height);
+    fctx.globalCompositeOperation = 'source-over';
+    fctx.imageSmoothingEnabled = false;
+    const ax = sheet.atlas.anchor?.x ?? fw / 2;
+    const ay = sheet.atlas.anchor?.y ?? fh - 1;
+    sheet.draw(fctx, ax, ay, false, 1);
+    fctx.globalCompositeOperation = 'source-atop';
+    fctx.fillStyle = '#ffffff';
+    fctx.fillRect(0, 0, fw, fh);
+    fctx.globalCompositeOperation = 'source-over';
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = alpha;
+    ctx.translate(Math.round(x), Math.round(y));
+    if (facingLeft) ctx.scale(-1, 1);
+    ctx.drawImage(
+      this.flashCanvas,
+      0,
+      0,
+      fw,
+      fh,
+      -ax * scale,
+      -ay * scale,
+      fw * scale,
+      fh * scale
+    );
+    ctx.restore();
   }
 }

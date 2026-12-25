@@ -1,0 +1,49 @@
+{
+  "image": "sk_paladin_sheet.png",
+  "frameWidth": 35,
+  "frameHeight": 35,
+  "anchor": {
+    "x": 17,
+    "y": 34
+  },
+  "source": "SoulKnight 8.9.0 (skin_0.ab)",
+  "animations": {
+    "run": {
+      "frames": [
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        1
+      ],
+      "fps": 14,
+      "loop": true
+    },
+    "idle": {
+      "frames": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        1
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "dead": {
+      "frames": [
+        17
+      ],
+      "fps": 8,
+      "loop": false
+    }
+  }
+}

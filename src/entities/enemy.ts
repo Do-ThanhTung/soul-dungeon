@@ -169,13 +169,21 @@ export class Enemy {
     this.burnTimer = Math.max(this.burnTimer, duration);
   }
 
+  public squashX = 1;
+  public squashY = 1;
+
   public takeDamage(damage: number, knockX: number, knockY: number): boolean {
     if (!this.isActive) return false;
     this.hp -= damage;
-    this.hurtFlashTimer = 0.12;
+    this.hurtFlashTimer = 0.065;
+    this.squashX = 1.24;
+    this.squashY = 0.78;
     const resist = 1 - this.config.knockbackResist;
-    this.knockVx += knockX * resist;
-    this.knockVy += knockY * resist;
+    // Guarantee snappy 6-10px knockback feel along projectile direction
+    const mag = Math.hypot(knockX, knockY);
+    const boosted = mag > 1 && mag < 75 ? 75 / mag : 1;
+    this.knockVx += knockX * boosted * resist;
+    this.knockVy += knockY * boosted * resist;
     return this.hp <= 0;
   }
 
@@ -188,6 +196,9 @@ export class Enemy {
     bulletSpeedMult = 1
   ): void {
     this.animTime += dt * (this.config.flying ? 14 : 8);
+    const sLerp = 1 - Math.exp(-16 * dt);
+    this.squashX += (1 - this.squashX) * sLerp;
+    this.squashY += (1 - this.squashY) * sLerp;
     this.hurtFlashTimer = Math.max(0, this.hurtFlashTimer - dt);
     this.contactTimer = Math.max(0, this.contactTimer - dt);
     this.freezeTimer = Math.max(0, this.freezeTimer - dt);
@@ -547,41 +558,57 @@ export class Enemy {
     const bob = this.config.flying
       ? Math.round(3 + Math.sin(this.animTime) * 2.5)
       : Math.round(Math.abs(Math.sin(this.animTime)) * 1.2);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
-    ctx.fillRect(px - 5, py + 5, 10, 3);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(px, py + 6, 5.5, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    const sprite = assets.get(this.config.spriteKey);
-    ctx.save();
-    ctx.translate(px, py - bob);
-    if (this.facingLeft) {
-      ctx.scale(-1, 1);
-    }
-    if (sprite) {
-      ctx.drawImage(sprite, -8, -8, 16, 16);
+    const enemySheet = assets.animBank.get(`enemy_${this.config.id}`);
+    if (enemySheet) {
+      enemySheet.play(this.hp <= 0 ? 'dead' : 'run');
+      const scale = Math.min(0.6, Math.max(0.45, 20 / enemySheet.atlas.frameWidth));
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(px, py + 7);
+      ctx.scale(this.squashX, this.squashY);
+      enemySheet.draw(ctx, 0, 0, this.facingLeft, scale);
+      if (this.hurtFlashTimer > 0) {
+        assets.drawSheetWhiteFlash(ctx, enemySheet, 0, 0, this.facingLeft, scale, 0.88);
+      }
+      ctx.restore();
     } else {
-      ctx.fillStyle = '#ff4d6d';
-      ctx.fillRect(-6, -6, 12, 12);
-    }
+      const sprite = assets.get(this.config.spriteKey);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(px, py - bob);
+      ctx.scale((this.facingLeft ? -1 : 1) * this.squashX, this.squashY);
+      if (sprite) {
+        ctx.drawImage(sprite, -8, -8, 16, 16);
+      } else {
+        ctx.fillStyle = '#ff4d6d';
+        ctx.fillRect(-6, -6, 12, 12);
+      }
 
-    if (this.freezeTimer > 0) {
-      ctx.fillStyle = 'rgba(144, 224, 239, 0.45)';
-      ctx.fillRect(-6, -7, 12, 14);
-    } else if (this.poisonTimer > 0) {
-      ctx.fillStyle = 'rgba(138, 201, 38, 0.35)';
-      ctx.fillRect(-6, -7, 12, 14);
-    } else if (this.burnTimer > 0) {
-      ctx.fillStyle = 'rgba(255, 109, 0, 0.35)';
-      ctx.fillRect(-6, -7, 12, 14);
-    }
+      if (this.freezeTimer > 0) {
+        ctx.fillStyle = 'rgba(144, 224, 239, 0.45)';
+        ctx.fillRect(-6, -7, 12, 14);
+      } else if (this.poisonTimer > 0) {
+        ctx.fillStyle = 'rgba(138, 201, 38, 0.35)';
+        ctx.fillRect(-6, -7, 12, 14);
+      } else if (this.burnTimer > 0) {
+        ctx.fillStyle = 'rgba(255, 109, 0, 0.35)';
+        ctx.fillRect(-6, -7, 12, 14);
+      }
 
-    if (
-      this.hurtFlashTimer > 0 ||
-      (this.chargeState === 'windup' && Math.floor(this.chargeTimer * 24) % 2 === 0)
-    ) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-      ctx.fillRect(-6, -7, 12, 14);
+      if (
+        this.hurtFlashTimer > 0 ||
+        (this.chargeState === 'windup' && Math.floor(this.chargeTimer * 24) % 2 === 0)
+      ) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.fillRect(-6, -7, 12, 14);
+      }
+      ctx.restore();
     }
-    ctx.restore();
 
     // Druid vine snare visual
     if (this.rootTimer > 0) {

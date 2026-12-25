@@ -173,6 +173,9 @@ export class DungeonScene implements Scene {
   private pendingBuffChoices: BuffConfig[] | null = null;
   private pendingWeaponChoices: Weapon[] | null = null;
   private batHealAccum = 0;
+  private hitStopTimer = 0;
+  private hitStopCooldown = 0;
+  private playerDyingTimer = 0;
 
   constructor(
     assets: AssetManager,
@@ -196,6 +199,54 @@ export class DungeonScene implements Scene {
     this.onRunEnd = onRunEnd;
     this.onActiveChanged = onActiveChanged;
     this.onSkillCooldownChanged = onSkillCooldownChanged;
+
+    // Lightweight QA inspection / stress-test hook (no overhead during normal play)
+    (window as unknown as Record<string, unknown>).__soulQa = {
+      getStats: () => ({
+        fps: this.getFps(),
+        enemies: this.enemies.length,
+        bullets: this.bullets.activeCount,
+        heroId: this.player?.config.id ?? '',
+        sheetLoaded: Boolean(this.player && this.assets.animBank.get(this.player.config.id)),
+        sheetState: this.player ? this.assets.animBank.get(this.player.config.id)?.current ?? null : null
+      }),
+      spawnStressTest: (enemyCount = 60, bulletCount = 320) => {
+        if (!this.room || !this.player) return;
+        const pool = getSpawnableEnemies(this.floor);
+        const scales = this.getEffectiveScales();
+        while (this.enemies.length < enemyCount) {
+          const cfg = pool[this.enemies.length % pool.length];
+          const rx = 28 + Math.random() * (this.room.width - 56);
+          const ry = 28 + Math.random() * (this.room.height - 56);
+          const e = this.enemyPool.acquire(cfg, rx, ry, this.floor, scales.hpScale, scales.dmgScale, scales.speedScale);
+          if (!e) break;
+          e.spawnTimer = 0;
+          this.enemies.push(e);
+        }
+        for (let i = 0; i < bulletCount; i++) {
+          const ang = (i / bulletCount) * Math.PI * 2;
+          this.bullets.spawn({
+            x: this.room.width / 2,
+            y: this.room.height / 2,
+            angle: ang,
+            speed: 50 + (i % 5) * 14,
+            radius: 2.5,
+            damage: 1,
+            knockback: 20,
+            life: 2.5,
+            color: i % 2 === 0 ? '#ffd166' : '#4cc9f0',
+            owner: 'player',
+            bounces: 2
+          });
+        }
+      }
+    };
+  }
+
+  private triggerHitStop(duration = 0.05): void {
+    if (this.hitStopCooldown > 0) return;
+    this.hitStopTimer = duration;
+    this.hitStopCooldown = 0.1;
   }
 
   public setRunConfig(config: RunConfig): void {
@@ -312,6 +363,9 @@ export class DungeonScene implements Scene {
     this.trapCycleTime = 0;
     this.trapHurtCooldown = 0;
     this.batHealAccum = 0;
+    this.hitStopTimer = 0;
+    this.hitStopCooldown = 0;
+    this.playerDyingTimer = 0;
 
     const heroCfg = getCharacterById(this.runConfig.heroId);
     const heroSkin = getHeroSkin(heroCfg, this.runConfig.skinId);
@@ -526,6 +580,7 @@ export class DungeonScene implements Scene {
     this.room = new ArenaRoom(node.doors, layoutVar, 19, 13);
     this.room.cleared = node.cleared;
     this.room.locked = !node.cleared;
+    this.room.snapDoorState();
 
     this.bullets.clear();
     this.blastRings.length = 0;
@@ -749,6 +804,7 @@ export class DungeonScene implements Scene {
       this.pet.phoenixUsedThisFloor = true;
       this.player.hp = 1;
       this.player.invulnTimer = 2.0;
+      this.player.triggerSquash(0.8, 1.26);
       this.bullets.clearEnemyBulletsAround(this.player.x, this.player.y, 90);
       this.audio.play('unlock');
       this.effects.burst(this.player.x, this.player.y, '#ff6d00', 26, 100);
@@ -756,11 +812,17 @@ export class DungeonScene implements Scene {
       return;
     }
 
-    this.hurtVignetteTimer = 0.22;
+    this.hurtVignetteTimer = 0.24;
+    this.triggerHitStop(0.05);
     this.audio.play('player_hurt');
-    this.camera.shake(3.4, 0.16);
-    this.effects.burst(this.player.x, this.player.y, '#ef476f', 8, 70);
-    this.effects.spawnDamageText(this.player.x, this.player.y, `-${amount}`, '#ff6b6b');
+    this.camera.shake(6.5, 0.22);
+    this.effects.burst(this.player.x, this.player.y, '#ef476f', 10, 80);
+    this.effects.spawnDamageText(this.player.x, this.player.y, `-${amount}`, '#ff4d6d');
+    if (!this.player.isAlive && this.playerDyingTimer <= 0) {
+      this.playerDyingTimer = 0.42;
+      this.player.deathFadeTimer = 0;
+      this.effects.burst(this.player.x, this.player.y, '#ff4d6d', 24, 95);
+    }
   }
 
   private triggerChainLightning(
@@ -1009,8 +1071,9 @@ export class DungeonScene implements Scene {
       this.effects.spawnDamageText(this.player.x, this.player.y - 8, '+1 HP', '#80ed99');
     }
     this.audio.play('enemy_die');
-    this.camera.shake(2.0, 0.11);
+    this.camera.shake(2.4, 0.12);
     this.effects.spawnDeathGhost(ex, ey, cfg.spriteKey, 16);
+    this.effects.spawnDust(ex, ey + 4, 5);
     this.effects.burst(ex, ey, '#52b788', 12, 72);
 
     const coins = Math.max(1, cfg.coinDrop + (this.hasModifier('double_swarm') ? 1 : 0));
@@ -1073,6 +1136,17 @@ export class DungeonScene implements Scene {
   }
 
   private collectPickup(p: Pickup): void {
+    const glowColor =
+      p.kind === 'gem'
+        ? '#c77dff'
+        : p.kind === 'energy' || p.kind === 'energy_potion'
+          ? '#4cc9f0'
+          : p.kind === 'hp_potion'
+            ? '#ef476f'
+            : '#ffd166';
+    this.effects.spawnPickupGlow(p.x, p.y, glowColor);
+    this.player.triggerSquash(1.08, 0.93);
+
     if (p.kind === 'coin') {
       this.player.coins += p.value;
       this.score += 10 * p.value;
@@ -1276,13 +1350,38 @@ export class DungeonScene implements Scene {
       this.audio.play('ui_click');
     }
 
+    // Player death animation: play('dead') + 0.4s fade + burst particles before GameOver
     if (!this.player.isAlive) {
-      this.finishRun(false);
+      if (this.playerDyingTimer <= 0 && !this.runEnded) {
+        this.playerDyingTimer = 0.42;
+        this.player.deathFadeTimer = 0;
+        this.effects.burst(this.player.x, this.player.y, '#ff4d6d', 24, 95);
+      }
+      this.playerDyingTimer -= dt;
+      this.room.update(dt);
+      this.player.update(dt, { x: 0, y: 0 }, null, this.assets);
+      this.effects.update(dt);
+      this.camera.update(dt, this.player.x, this.player.y);
+      this.updateHud(dt);
+      if (this.playerDyingTimer <= 0) {
+        this.finishRun(false);
+      }
       this.input.endFrame();
       return;
     }
 
     if (this.paused) {
+      this.updateHud(dt);
+      this.input.endFrame();
+      return;
+    }
+
+    this.room.update(dt);
+    this.hitStopCooldown = Math.max(0, this.hitStopCooldown - dt);
+    if (this.hitStopTimer > 0) {
+      // Freeze combat simulation for 0.05s hit-stop while camera shake & render stay 60 FPS!
+      this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
+      this.camera.update(dt, this.player.x, this.player.y);
       this.updateHud(dt);
       this.input.endFrame();
       return;
@@ -1304,7 +1403,10 @@ export class DungeonScene implements Scene {
       ? this.findNearestTargetFrom(this.player.x, this.player.y, 210)
       : this.camera.screenToWorld(this.input.mouseScreen.x, this.input.mouseScreen.y);
 
-    this.player.update(dt, moveVec, aimWorld);
+    this.player.update(dt, moveVec, aimWorld, this.assets);
+    if (this.player.emittedDust) {
+      this.effects.spawnDust(this.player.x, this.player.y + 5, this.player.dashTimer > 0 ? 4 : 2);
+    }
     this.room.resolveCircleCollision(this.player, this.player.radius);
 
     // Sync Mobile Skill Cooldown Ring
@@ -1454,7 +1556,11 @@ export class DungeonScene implements Scene {
       const result = this.player.tryFire(this.bullets);
       if (result.fired) {
         this.audio.play(result.isMelee ? 'melee' : 'shoot');
-        if (result.shake > 0) this.camera.shake(result.shake, 0.08);
+        if (this.player.emittedShell) {
+          this.effects.spawnShell(this.player.x, this.player.y, this.player.aimAngle);
+          this.player.emittedShell = false;
+        }
+        if (result.shake > 0) this.camera.shake(result.shake, 0.1);
         for (const sl of result.slashes) {
           this.handleMeleeSlash(sl);
         }
@@ -1816,12 +1922,13 @@ export class DungeonScene implements Scene {
             this.triggerExplosion(b.x, b.y, b.explosiveRadius, b.damage, true, false, b.color);
           } else {
             const killed = this.boss.takeDamage(b.damage, this.getBossCallbacks());
+            this.triggerHitStop(0.05);
             this.effects.burst(b.x, b.y, b.color, 6, 55);
             this.effects.spawnDamageText(
               this.boss.x,
               this.boss.y,
               b.isCrit ? `${b.damage}!` : `${b.damage}`,
-              b.isCrit ? '#ffbe0b' : '#ffd166'
+              b.isCrit ? '#ffbe0b' : '#ffffff'
             );
             if (b.chainLightning > 0) {
               this.triggerChainLightning(this.boss.x, this.boss.y, b.chainLightning, b.chainRange, b.damage, this.boss.id);
@@ -1862,12 +1969,13 @@ export class DungeonScene implements Scene {
 
               const dir = normalize(b.vx, b.vy);
               const killed = e.takeDamage(b.damage, dir.x * b.knockback, dir.y * b.knockback);
+              this.triggerHitStop(0.05);
               this.effects.burst(b.x, b.y, b.color, 5, 52);
               this.effects.spawnDamageText(
                 e.x,
                 e.y,
                 b.isCrit ? `${b.damage}!` : `${b.damage}`,
-                b.isCrit ? '#ffbe0b' : '#ffd166'
+                b.isCrit ? '#ffbe0b' : '#ffffff'
               );
               if (b.chainLightning > 0) {
                 this.triggerChainLightning(e.x, e.y, b.chainLightning, b.chainRange, b.damage, e.id);

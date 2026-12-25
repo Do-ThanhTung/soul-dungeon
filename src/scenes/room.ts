@@ -16,16 +16,31 @@ interface DoorZone {
   rect: Rect;
 }
 
+interface FloorDecal {
+  x: number;
+  y: number;
+  kind: 'crack' | 'moss' | 'bone' | 'candle' | 'vine';
+  seed: number;
+}
+
+interface WallTorch {
+  x: number;
+  y: number;
+  seed: number;
+}
+
 const PILLAR_PATTERNS: string[][] = [
-  // Variant 0: Classic 4 corner pillars
   ['5,4', '13,4', '5,8', '13,8'],
-  // Variant 1: Center diamond cover
   ['9,4', '9,8', '6,6', '12,6'],
-  // Variant 2: Twin bunker walls
   ['5,5', '5,7', '13,5', '13,7', '9,3', '9,9'],
-  // Variant 3: Wide open with side pillars
   ['4,3', '14,3', '4,9', '14,9', '9,6']
 ];
+
+function tileHash(c: number, r: number, salt = 0): number {
+  let h = Math.imul(c + 37, 374761393) + Math.imul(r + 17, 668265263) + Math.imul(salt + 1, 1442695041);
+  h = (h ^ (h >>> 13)) * 1274126177;
+  return ((h ^ (h >>> 16)) >>> 0) % 1000;
+}
 
 export class ArenaRoom {
   public readonly cols: number;
@@ -33,6 +48,7 @@ export class ArenaRoom {
   public readonly width: number;
   public readonly height: number;
   public readonly tiles: TileType[][];
+  public readonly tileVariants: number[][];
   public readonly doors: DoorMask;
 
   public locked = false;
@@ -41,6 +57,11 @@ export class ArenaRoom {
   private wallSolids: Rect[] = [];
   private pillarSolids: Rect[] = [];
   private doorZones: DoorZone[] = [];
+  private decals: FloorDecal[] = [];
+  private torches: WallTorch[] = [];
+
+  private envTime = 0;
+  private doorOpenProgress = 1; // 0 = locked, 1 = open (0.25s smooth slide/scale)
 
   constructor(doors: DoorMask, layoutVariant = 0, cols = 19, rows = 13) {
     this.cols = cols;
@@ -49,6 +70,7 @@ export class ArenaRoom {
     this.height = rows * TILE_SIZE;
     this.doors = doors;
     this.tiles = [];
+    this.tileVariants = [];
     this.buildLayout(layoutVariant);
   }
 
@@ -64,6 +86,7 @@ export class ArenaRoom {
 
     for (let r = 0; r < this.rows; r++) {
       const row: TileType[] = [];
+      const varRow: number[] = [];
       for (let c = 0; c < this.cols; c++) {
         const isBorder = r === 0 || r === this.rows - 1 || c === 0 || c === this.cols - 1;
         const isNorthDoor = this.doors.n && r === 0 && Math.abs(c - midCol) <= 1;
@@ -76,6 +99,9 @@ export class ArenaRoom {
         else if (isSouthDoor) doorDir = 's';
         else if (isWestDoor) doorDir = 'w';
         else if (isEastDoor) doorDir = 'e';
+
+        const h = tileHash(c, r, layoutVariant + 3);
+        varRow.push(h % 4); // 4 deterministic floor tile variants
 
         if (doorDir) {
           row.push(TileType.Door);
@@ -100,12 +126,56 @@ export class ArenaRoom {
             h: TILE_SIZE - 2
           });
         } else {
-          const isAlt = (c * 7 + r * 13) % 5 === 0;
-          row.push(isAlt ? TileType.FloorAlt : TileType.Floor);
+          row.push(h % 5 === 0 ? TileType.FloorAlt : TileType.Floor);
+          // Occasional decorative decals (non-colliding)
+          const decRoll = tileHash(c, r, layoutVariant + 19);
+          if (r === 1 && decRoll < 160) {
+            this.decals.push({ x: c * TILE_SIZE + 8, y: r * TILE_SIZE + 4, kind: 'vine', seed: decRoll });
+          } else if (decRoll < 28) {
+            this.decals.push({ x: c * TILE_SIZE + 8, y: r * TILE_SIZE + 8, kind: 'crack', seed: decRoll });
+          } else if (decRoll >= 28 && decRoll < 52) {
+            this.decals.push({ x: c * TILE_SIZE + 8, y: r * TILE_SIZE + 8, kind: 'moss', seed: decRoll });
+          } else if (decRoll >= 52 && decRoll < 66) {
+            this.decals.push({ x: c * TILE_SIZE + 8, y: r * TILE_SIZE + 8, kind: 'bone', seed: decRoll });
+          } else if (decRoll >= 66 && decRoll < 78 && (c <= 2 || c >= this.cols - 3)) {
+            this.decals.push({ x: c * TILE_SIZE + 8, y: r * TILE_SIZE + 8, kind: 'candle', seed: decRoll });
+          }
         }
       }
       this.tiles.push(row);
+      this.tileVariants.push(varRow);
     }
+
+    // Place wall torches along north & side walls (avoiding door openings)
+    const torchCols = [3, 6, 12, 15];
+    for (let i = 0; i < torchCols.length; i++) {
+      const tc = torchCols[i];
+      if (this.tiles[0][tc] === TileType.Wall) {
+        this.torches.push({ x: tc * TILE_SIZE + 8, y: 12, seed: i * 1.9 + layoutVariant });
+      }
+    }
+    if (this.tiles[3][0] === TileType.WallTop) {
+      this.torches.push({ x: 13, y: 3 * TILE_SIZE + 8, seed: 4.3 + layoutVariant });
+    }
+    if (this.tiles[3][this.cols - 1] === TileType.WallTop) {
+      this.torches.push({ x: (this.cols - 1) * TILE_SIZE + 3, y: 3 * TILE_SIZE + 8, seed: 6.1 + layoutVariant });
+    }
+  }
+
+  public update(dt: number): void {
+    this.envTime += dt;
+    const target = this.locked ? 0 : 1;
+    // 0.25s smooth door open/close transition
+    const rate = dt / 0.25;
+    if (this.doorOpenProgress < target) {
+      this.doorOpenProgress = Math.min(1, this.doorOpenProgress + rate);
+    } else if (this.doorOpenProgress > target) {
+      this.doorOpenProgress = Math.max(0, this.doorOpenProgress - rate);
+    }
+  }
+
+  public snapDoorState(): void {
+    this.doorOpenProgress = this.locked ? 0 : 1;
   }
 
   public getCenter(): Vec2 {
@@ -204,6 +274,7 @@ export class ArenaRoom {
   }
 
   public render(ctx: CanvasRenderingContext2D, assets: AssetManager): void {
+    ctx.imageSmoothingEnabled = false;
     const floor = assets.get('tile_floor');
     const floorAlt = assets.get('tile_floor_alt');
     const wall = assets.get('tile_wall');
@@ -215,9 +286,11 @@ export class ArenaRoom {
     for (let r = 0; r < this.rows; r++) {
       for (let c = 0; c < this.cols; c++) {
         const tile = this.tiles[r][c];
+        const variant = this.tileVariants[r][c];
         const x = c * TILE_SIZE;
         const y = r * TILE_SIZE;
 
+        // 1. Floor base + 4 hash-selected tile variations
         if (floor) {
           ctx.drawImage(
             tile === TileType.FloorAlt && floorAlt ? floorAlt : floor,
@@ -228,23 +301,129 @@ export class ArenaRoom {
           );
         }
 
+        const isInterior = r > 0 && r < this.rows - 1 && c > 0 && c < this.cols - 1;
+        if (isInterior) {
+          // Subtle 10% darker interior room depth + tile variant shading
+          if (variant === 1) {
+            ctx.fillStyle = 'rgba(10, 8, 18, 0.14)';
+            ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+          } else if (variant === 2) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+            ctx.fillRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+            ctx.fillStyle = 'rgba(10, 8, 18, 0.1)';
+            ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+          } else if (variant === 3) {
+            ctx.fillStyle = 'rgba(10, 8, 18, 0.12)';
+            ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = 'rgba(76, 68, 102, 0.18)';
+            ctx.fillRect(x + 3, y + 3, 4, 2);
+            ctx.fillRect(x + 10, y + 11, 3, 2);
+          } else {
+            ctx.fillStyle = 'rgba(10, 8, 18, 0.09)';
+            ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+          }
+        }
+
+        // 2. Walls (dark top rim, bright bottom lip, 4px drop shadow onto floor!)
         if (tile === TileType.Wall && wall) {
           ctx.drawImage(wall, x, y, TILE_SIZE, TILE_SIZE);
+          ctx.fillStyle = 'rgba(10, 8, 18, 0.45)';
+          ctx.fillRect(x, y, TILE_SIZE, 2);
+          ctx.fillStyle = 'rgba(164, 152, 200, 0.25)';
+          ctx.fillRect(x, y + TILE_SIZE - 2, TILE_SIZE, 1);
+          // 4px shadow cast onto floor tile directly below
+          ctx.fillStyle = 'rgba(8, 6, 15, 0.42)';
+          ctx.fillRect(x, y + TILE_SIZE, TILE_SIZE, 4);
         } else if (tile === TileType.WallTop && wallTop) {
           ctx.drawImage(wallTop, x, y, TILE_SIZE, TILE_SIZE);
+          ctx.fillStyle = 'rgba(10, 8, 18, 0.35)';
+          ctx.fillRect(x, y, TILE_SIZE, 2);
+          ctx.fillStyle = 'rgba(164, 152, 200, 0.2)';
+          ctx.fillRect(x, y + TILE_SIZE - 2, TILE_SIZE, 1);
         } else if (tile === TileType.Pillar && pillar) {
+          // 4px drop shadow under pillar
+          ctx.fillStyle = 'rgba(8, 6, 15, 0.42)';
+          ctx.fillRect(x + 1, y + TILE_SIZE - 1, TILE_SIZE - 2, 4);
           ctx.drawImage(pillar, x, y, TILE_SIZE, TILE_SIZE);
+          ctx.fillStyle = 'rgba(190, 178, 224, 0.22)';
+          ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, 1);
         } else if (tile === TileType.Door) {
-          const doorSprite = this.locked ? doorLocked : doorOpen;
-          if (doorSprite) {
-            ctx.drawImage(doorSprite, x, y, TILE_SIZE, TILE_SIZE);
+          if (doorOpen) {
+            ctx.drawImage(doorOpen, x, y, TILE_SIZE, TILE_SIZE);
           }
-          if (!this.locked) {
-            ctx.fillStyle = 'rgba(128, 237, 153, 0.24)';
+          if (this.doorOpenProgress > 0.05) {
+            ctx.fillStyle = `rgba(128, 237, 153, ${(0.22 * this.doorOpenProgress).toFixed(2)})`;
             ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          }
+          // Smooth 0.25s door slide/scale bar animation
+          const closedFrac = 1 - this.doorOpenProgress;
+          if (closedFrac > 0.02 && doorLocked) {
+            const barH = Math.max(2, Math.round(TILE_SIZE * closedFrac));
+            ctx.drawImage(doorLocked, 0, 0, TILE_SIZE, barH, x, y, TILE_SIZE, barH);
           }
         }
       }
+    }
+
+    // 3. Decorative floor/wall decals (cracks, moss, bones, candles, vines)
+    for (let i = 0; i < this.decals.length; i++) {
+      const d = this.decals[i];
+      const dx = Math.round(d.x);
+      const dy = Math.round(d.y);
+      if (d.kind === 'crack') {
+        ctx.fillStyle = '#15121f';
+        ctx.fillRect(dx - 3, dy - 1, 3, 1);
+        ctx.fillRect(dx, dy, 2, 1);
+        ctx.fillRect(dx + 1, dy + 1, 3, 1);
+      } else if (d.kind === 'moss') {
+        ctx.fillStyle = 'rgba(64, 145, 108, 0.35)';
+        ctx.fillRect(dx - 4, dy - 2, 5, 3);
+        ctx.fillStyle = 'rgba(82, 183, 136, 0.32)';
+        ctx.fillRect(dx - 2, dy, 4, 2);
+      } else if (d.kind === 'bone') {
+        ctx.fillStyle = '#d8d4e0';
+        ctx.fillRect(dx - 3, dy, 5, 1);
+        ctx.fillRect(dx - 4, dy - 1, 1, 3);
+        ctx.fillRect(dx + 2, dy - 1, 1, 3);
+      } else if (d.kind === 'vine') {
+        ctx.fillStyle = '#2d6a4f';
+        ctx.fillRect(dx - 2, dy - 4, 2, 6);
+        ctx.fillStyle = '#52b788';
+        ctx.fillRect(dx, dy - 2, 2, 4);
+      } else if (d.kind === 'candle') {
+        ctx.fillStyle = '#edf2f4';
+        ctx.fillRect(dx - 1, dy - 1, 2, 3);
+        const flick = Math.sin(this.envTime * 9 + d.seed) > 0 ? 0 : 1;
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(dx - 1, dy - 3 - flick, 2, 2);
+      }
+    }
+
+    // 4. Flickering wall torches + warm radial light pools
+    for (let i = 0; i < this.torches.length; i++) {
+      const t = this.torches[i];
+      const flicker = Math.sin(this.envTime * 7 + t.seed);
+      const alpha = 0.2 + flicker * 0.045; // 0.155 .. 0.245
+      const radius = 34 + flicker * 3;
+
+      const grad = ctx.createRadialGradient(t.x, t.y + 4, 2, t.x, t.y + 4, radius);
+      grad.addColorStop(0, `rgba(255, 190, 75, ${alpha.toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(255, 120, 30, ${(alpha * 0.45).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(255, 90, 20, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y + 4, radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Torch bracket & pixel flame
+      const tx = Math.round(t.x);
+      const ty = Math.round(t.y);
+      ctx.fillStyle = '#5c4033';
+      ctx.fillRect(tx - 1, ty, 2, 4);
+      ctx.fillStyle = '#ff6d00';
+      ctx.fillRect(tx - 2, ty - 3, 4, 3);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(tx - 1, ty - 4 + (flicker > 0 ? 0 : 1), 2, 3);
     }
   }
 }

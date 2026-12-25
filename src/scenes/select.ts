@@ -81,13 +81,26 @@ export class SelectScene implements Scene {
   private drawPortraitCanvases(): void {
     const suffix = this.animFrame === 1 ? '_f2' : '';
     this.uiRoot.querySelectorAll<HTMLCanvasElement>('.sk-portrait-canvas').forEach((cv) => {
-      const baseKey = cv.dataset.sprite ?? '';
-      const sprite = this.assets.get(`${baseKey}${suffix}`) ?? this.assets.get(baseKey);
+      const heroId = cv.dataset.heroId ?? '';
+      const isDefaultSkin = cv.dataset.isDefaultSkin !== 'false';
       const c2d = cv.getContext('2d');
-      if (!c2d || !sprite) return;
+      if (!c2d) return;
       c2d.imageSmoothingEnabled = false;
       c2d.clearRect(0, 0, cv.width, cv.height);
-      c2d.drawImage(sprite, 0, 0, cv.width, cv.height);
+
+      const sheet = heroId ? this.assets.animBank.get(heroId) : undefined;
+      if (sheet && isDefaultSkin) {
+        sheet.play('idle');
+        const scale = (cv.height * 0.86) / Math.max(1, sheet.atlas.frameHeight);
+        sheet.draw(c2d, cv.width / 2, cv.height - 2, false, scale);
+        return;
+      }
+
+      const baseKey = cv.dataset.sprite ?? '';
+      const sprite = this.assets.get(`${baseKey}${suffix}`) ?? this.assets.get(baseKey);
+      if (sprite) {
+        c2d.drawImage(sprite, 0, 0, cv.width, cv.height);
+      }
     });
   }
 
@@ -111,7 +124,7 @@ export class SelectScene implements Scene {
             type="button"
             style="border-color:${isCurrent ? '#ffd166' : skin.accentColor}"
           >
-            <canvas class="sk-portrait-canvas sk-skin-icon" data-sprite="${skin.spriteKey}" width="32" height="32"></canvas>
+            <canvas class="sk-portrait-canvas sk-skin-icon" data-hero-id="${hero.id}" data-is-default-skin="${skin.id === 'default'}" data-sprite="${skin.spriteKey}" width="32" height="32"></canvas>
             <div class="sk-skin-meta">
               <div class="sk-skin-name">${skin.name}</div>
               <div class="sk-skin-price">${
@@ -127,7 +140,7 @@ export class SelectScene implements Scene {
       <div class="sk-modal-backdrop" id="sk-detail-backdrop">
         <div class="hud-panel sk-detail-modal" style="border-color:${rarityColor}">
           <div class="sk-detail-head">
-            <canvas class="sk-portrait-canvas sk-detail-portrait" data-sprite="${activeSkin.spriteKey}" width="72" height="72"></canvas>
+            <canvas class="sk-portrait-canvas sk-detail-portrait" data-hero-id="${hero.id}" data-is-default-skin="${activeSkin.id === 'default'}" data-sprite="${activeSkin.spriteKey}" width="72" height="72"></canvas>
             <div class="sk-detail-title-col">
               <div class="sk-detail-name" style="color:${rarityColor}">${hero.name}</div>
               <div class="sk-detail-sub">${hero.title} · Vũ khí: ${startWpn.name}</div>
@@ -171,7 +184,7 @@ export class SelectScene implements Scene {
       <div class="sk-modal-backdrop" id="sk-confirm-backdrop">
         <div class="hud-panel sk-confirm-modal">
           <h3 style="color:#ffd166">MỞ KHÓA NHÂN VẬT</h3>
-          <canvas class="sk-portrait-canvas sk-confirm-portrait" data-sprite="${hero.spriteKey}" width="64" height="64"></canvas>
+          <canvas class="sk-portrait-canvas sk-confirm-portrait" data-hero-id="${hero.id}" data-is-default-skin="true" data-sprite="${hero.spriteKey}" width="64" height="64"></canvas>
           <p>Mở khóa <strong>${hero.name}</strong> bằng <strong style="color:#c77dff">${hero.price} GEM</strong>?</p>
           <p style="font-size:12px;color:${canAfford ? '#80ed99' : '#ff6b6b'}">
             Gem hiện có: ${gems} GEM ${canAfford ? '' : '(Không đủ gem!)'}
@@ -206,7 +219,7 @@ export class SelectScene implements Scene {
           ${isNew ? '<span class="sk-badge-new">NEW</span>' : ''}
           ${isSelected ? '<span class="sk-badge-selected">✓</span>' : ''}
           ${!unlocked ? '<span class="sk-badge-lock">🔒</span>' : ''}
-          <canvas class="sk-portrait-canvas sk-card-portrait" data-sprite="${skin.spriteKey}" width="52" height="52"></canvas>
+          <canvas class="sk-portrait-canvas sk-card-portrait" data-hero-id="${hero.id}" data-is-default-skin="${skin.id === 'default'}" data-sprite="${skin.spriteKey}" width="52" height="52"></canvas>
           <div class="sk-card-name" style="color:${rarityColor}">${hero.name}</div>
           <div class="sk-card-stars">
             <span class="sk-star-hp" title="Máu">♥ ${this.renderStars(hero.hp, 8)}</span>
@@ -383,9 +396,16 @@ export class SelectScene implements Scene {
 
   public update(dt: number): void {
     this.bgTime += dt;
-    if (this.bgTime - this.lastAnimTick >= 0.42) {
+    for (let i = 0; i < CHARACTERS.length; i++) {
+      const sheet = this.assets.animBank.get(CHARACTERS[i].id);
+      if (sheet) {
+        sheet.play('idle');
+        sheet.update(dt);
+      }
+    }
+    if (this.bgTime - this.lastAnimTick >= 0.065) {
       this.lastAnimTick = this.bgTime;
-      this.animFrame = this.animFrame === 0 ? 1 : 0;
+      this.animFrame = Math.floor(this.bgTime * 2.4) % 2;
       this.drawPortraitCanvases();
     }
     if (this.toastTimer > 0) {

@@ -65,6 +65,12 @@ npm run typecheck
   - [x] **Sảnh (Hub) tương tác trực tiếp** + 3 NPC (Hướng dẫn viên thoại chạy chữ, Thương nhân, Người làm vườn), Bàn đá, Rương đá, Máy nâng cấp, Chuồng Pet, Xưởng Mech (2 Mech) & Thú cưỡi (2 Mount), Vườn 3 ô lớn theo ngày thực tế.
   - [x] **5 Boss riêng biệt** (2–3 phase + telegraph), phòng đặc biệt (Rương 1/3, Shop, Boss, Thử thách, Phòng ẩn phá tường nứt), Bẫy gai, Bàn thờ đổi máu lấy Gem, Chìa khóa, Bình máu/NL.
   - [x] **16 Thành tựu + Codex (Sổ tay Quái/Boss/Vũ khí/Pet)** + **Save Version 2** tự động migrate từ Save v1 không mất dữ liệu + Object Pool (`BulletPool` 420, `EnemyPool` 64, `EffectsPool`).
+- [x] **Bước 5 — Animation & Game Feel chuẩn Soul Knight:**
+  - [x] Tích hợp **SoulKnight Anim Pack** (`src/core/animation.ts`, `public/assets/sprites/sk_<id>_sheet.png`, `public/assets/atlases/sk_<id>.atlas.json`) cho đủ 16 nhân vật: idle 8–10 frame, run 8–9 frame, dead, bonus skill (`berserker`, `swordmaster`, `assassin`, `elf`), tự động fallback về sprite thủ tục khi thiếu file.
+  - [x] Đồng bộ animation mượt ở **Menu chọn nhân vật**, **Sảnh Hub** và **trong trận Dungeon** (kèm hỗ trợ `sk_enemy_<type>` cho quái).
+  - [x] **Game Feel:** Hit-stop 0.05s (chống dồn 0.1s), hit flash trắng đúng dáng sprite ~60ms, knockback 6–10px, rung màn hình phân cấp (2–4px bắn/nổ, 6.5px trúng đòn), bóng ellipse dưới chân, bụi chân chạy/dash, số sát thương trắng/vàng crit/đỏ, muzzle flash 2 frame + vỏ đạn rơi, nhặt đồ pop glow, hoạt ảnh chết 0.4s + quái chết squash, squash & stretch, camera lerp êm.
+  - [x] **Môi trường:** 4 biến thể gạch sàn theo hash, decal ngẫu nhiên (vết nứt, rêu, xương, nến, dây leo), bóng tường đổ 4px, đèn đuốc nhấp nháy radial gradient, cửa trượt mở mượt 0.25s.
+  - [x] **Offline HTML:** `scripts/build-offline.mjs` tự động nhúng base64 toàn bộ 16 sprite sheet & atlas JSON vào `dist/soul-dungeon-offline.html` để chạy trực tiếp bằng `file://`.
 
 ---
 

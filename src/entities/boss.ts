@@ -379,8 +379,10 @@ export class Boss {
     }
 
     const bob = Math.round(Math.abs(Math.sin(this.animTime)) * 2);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-    ctx.fillRect(px - 12, py + 10, 24, 5);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(px, py + 12, 13, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
 
     if (this.phase >= 2) {
       ctx.strokeStyle = this.phase === 3 ? '#ff006e' : '#ff4d6d';

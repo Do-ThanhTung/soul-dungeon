@@ -1,0 +1,124 @@
+{
+  "image": "sk_berserker_sheet.png",
+  "frameWidth": 36,
+  "frameHeight": 36,
+  "anchor": {
+    "x": 18,
+    "y": 35
+  },
+  "source": "SoulKnight 8.9.0 (skin_0.ab)",
+  "animations": {
+    "run": {
+      "frames": [
+        29,
+        31,
+        33,
+        35,
+        37,
+        39,
+        41,
+        43
+      ],
+      "fps": 14,
+      "loop": true
+    },
+    "push_off": {
+      "frames": [
+        4,
+        47,
+        9,
+        47,
+        47,
+        0
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "explosion": {
+      "frames": [
+        19,
+        23,
+        26,
+        28
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "idle": {
+      "frames": [
+        0,
+        4,
+        9,
+        13,
+        17,
+        21,
+        25,
+        27
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "skill2_kick2": {
+      "frames": [
+        3,
+        8,
+        12,
+        16,
+        20,
+        24
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "dead": {
+      "frames": [
+        45
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "skill2_kick1": {
+      "frames": [
+        3,
+        8,
+        12,
+        16,
+        20,
+        24
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "kick": {
+      "frames": [
+        46,
+        46,
+        46,
+        0
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "continus_boxing": {
+      "frames": [
+        2,
+        7,
+        11,
+        15
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "skill2_kick3": {
+      "frames": [
+        6,
+        10,
+        14,
+        18,
+        22
+      ],
+      "fps": 12,
+      "loop": false
+    }
+  }
+}

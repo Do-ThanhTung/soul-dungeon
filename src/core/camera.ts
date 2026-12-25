@@ -27,26 +27,28 @@ export class Camera {
     this.y = y;
   }
 
-  public shake(intensity: number, duration = 0.14): void {
+  public shake(intensity: number, duration = 0.16): void {
     this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
     this.shakeTime = Math.max(this.shakeTime, duration);
   }
 
   public update(dt: number, targetX: number, targetY: number): void {
-    const smooth = 1 - Math.exp(-9 * dt);
+    // Silky smooth camera lerp (Soul Knight feel, zero jitter)
+    const smooth = 1 - Math.exp(-7.5 * dt);
     this.x = lerp(this.x, targetX, smooth);
     this.y = lerp(this.y, targetY, smooth);
 
-    if (this.shakeTime > 0) {
+    if (this.shakeTime > 0 && this.shakeIntensity > 0.05) {
       this.shakeTime = Math.max(0, this.shakeTime - dt);
-      const current = this.shakeIntensity * (this.shakeTime > 0 ? 1 : 0);
-      this.shakeOffsetX = (Math.random() * 2 - 1) * current;
-      this.shakeOffsetY = (Math.random() * 2 - 1) * current;
-      this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 24);
+      const decay = Math.exp(-14 * dt);
+      this.shakeOffsetX = (Math.random() * 2 - 1) * this.shakeIntensity;
+      this.shakeOffsetY = (Math.random() * 2 - 1) * this.shakeIntensity;
+      this.shakeIntensity *= decay;
     } else {
       this.shakeOffsetX = 0;
       this.shakeOffsetY = 0;
       this.shakeIntensity = 0;
+      this.shakeTime = 0;
     }
   }
 

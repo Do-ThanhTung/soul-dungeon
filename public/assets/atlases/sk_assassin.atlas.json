@@ -1,0 +1,69 @@
+{
+  "image": "sk_assassin_sheet.png",
+  "frameWidth": 50,
+  "frameHeight": 50,
+  "anchor": {
+    "x": 25,
+    "y": 49
+  },
+  "source": "SoulKnight 8.9.0 (skin_0.ab)",
+  "animations": {
+    "idle": {
+      "frames": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        12,
+        14
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "run": {
+      "frames": [
+        16,
+        18,
+        20,
+        22,
+        24,
+        26,
+        28,
+        30
+      ],
+      "fps": 14,
+      "loop": true
+    },
+    "skill": {
+      "frames": [
+        1,
+        3,
+        5,
+        7,
+        9,
+        11,
+        13,
+        15,
+        17,
+        19,
+        21,
+        23,
+        25,
+        27,
+        29,
+        31
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "dead": {
+      "frames": [
+        32
+      ],
+      "fps": 8,
+      "loop": false
+    }
+  }
+}

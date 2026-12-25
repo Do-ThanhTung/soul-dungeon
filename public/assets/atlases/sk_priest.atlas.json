@@ -1,0 +1,47 @@
+{
+  "image": "sk_priest_sheet.png",
+  "frameWidth": 33,
+  "frameHeight": 33,
+  "anchor": {
+    "x": 16,
+    "y": 32
+  },
+  "source": "SoulKnight 8.9.0 (skin_0.ab)",
+  "animations": {
+    "run": {
+      "frames": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "fps": 14,
+      "loop": true
+    },
+    "idle": {
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "dead": {
+      "frames": [
+        16
+      ],
+      "fps": 8,
+      "loop": false
+    }
+  }
+}

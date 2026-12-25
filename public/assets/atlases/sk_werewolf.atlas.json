@@ -1,0 +1,49 @@
+{
+  "image": "sk_werewolf_sheet.png",
+  "frameWidth": 40,
+  "frameHeight": 40,
+  "anchor": {
+    "x": 20,
+    "y": 39
+  },
+  "source": "SoulKnight 8.9.0 (skin_0.ab)",
+  "animations": {
+    "dead": {
+      "frames": [
+        34
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "idle": {
+      "frames": [
+        1,
+        4,
+        7,
+        9,
+        11,
+        13,
+        15,
+        17,
+        2,
+        5
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "run": {
+      "frames": [
+        18,
+        20,
+        22,
+        24,
+        26,
+        28,
+        30,
+        32
+      ],
+      "fps": 14,
+      "loop": true
+    }
+  }
+}

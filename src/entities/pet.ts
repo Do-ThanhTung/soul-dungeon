@@ -210,8 +210,10 @@ export class PetCompanion {
     }
 
     const bob = Math.round(Math.abs(Math.sin(this.animTime)) * 1.4);
-    ctx.fillStyle = 'rgba(0,0,0,0.34)';
-    ctx.fillRect(px - 4, py + 4, 8, 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(px, py + 5, 4.5, 1.9, 0, 0, Math.PI * 2);
+    ctx.fill();
 
     if (this.shieldReady && this.config.passiveId === 'shield_10s') {
       ctx.strokeStyle = 'rgba(76, 201, 240, 0.75)';
