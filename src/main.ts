@@ -18,6 +18,7 @@ const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
 const hudRoot = document.getElementById('hud-root') as HTMLElement;
 const screenRoot = document.getElementById('screen-root') as HTMLElement;
 const mobileRoot = document.getElementById('mobile-controls') as HTMLElement;
+const sceneFadeEl = document.getElementById('scene-fade') as HTMLElement | null;
 
 const ctx = canvas.getContext('2d', { alpha: false });
 if (!ctx) {
@@ -25,11 +26,11 @@ if (!ctx) {
 }
 
 const assets = new AssetManager();
-const audio = new AudioManager();
-const camera = new Camera();
 const save = new SaveManager();
+const audio = new AudioManager(save.data.audioVolume, save.data.audioMuted);
+const camera = new Camera();
 const input = new InputManager(canvas, () => audio.unlock());
-new MobileControls(mobileRoot, input);
+const mobileControls = new MobileControls(mobileRoot, input);
 
 let viewWidth = window.innerWidth;
 let viewHeight = window.innerHeight;
@@ -51,15 +52,37 @@ let dungeonScene: DungeonScene;
 let menuScene: MenuScene;
 let selectScene: SelectScene;
 let gameOverScene: GameOverScene;
+let fadeTimer: number | null = null;
 
-function switchScene(next: Scene): void {
-  activeScene?.exit();
-  activeScene = next;
-  activeScene.enter();
+function switchScene(next: Scene, withFade = true): void {
+  if (fadeTimer !== null) {
+    window.clearTimeout(fadeTimer);
+    fadeTimer = null;
+  }
+
+  const performSwap = () => {
+    activeScene?.exit();
+    activeScene = next;
+    activeScene.enter();
+  };
+
+  if (!withFade || !sceneFadeEl || !activeScene) {
+    performSwap();
+    return;
+  }
+
+  sceneFadeEl.classList.add('visible');
+  fadeTimer = window.setTimeout(() => {
+    performSwap();
+    sceneFadeEl.classList.remove('visible');
+    fadeTimer = null;
+  }, 150);
 }
 
 const hud = new Hud(
   hudRoot,
+  audio,
+  save,
   () => dungeonScene.resume(),
   () => switchScene(menuScene),
   (slotIndex) => dungeonScene.selectWeaponSlot(slotIndex),
@@ -108,8 +131,17 @@ dungeonScene = new DungeonScene(
   (summary: RunSummary) => {
     gameOverScene.setSummary(summary);
     switchScene(gameOverScene);
-  }
+  },
+  (active: boolean) => mobileControls.setActive(active)
 );
 
-switchScene(menuScene);
+window.addEventListener('beforeunload', () => {
+  loop.stop();
+  input.destroy();
+  mobileControls.destroy();
+  audio.destroy();
+  window.removeEventListener('resize', resizeCanvas);
+});
+
+switchScene(menuScene, false);
 loop.start();

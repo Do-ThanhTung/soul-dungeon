@@ -12,6 +12,7 @@ export class InputManager {
   public mobileMove: Vec2 = { x: 0, y: 0 };
   public mobileFire = false;
 
+  private lastWheelSwapMs = 0;
   private canvas: HTMLCanvasElement;
   private onUserGesture?: () => void;
 
@@ -29,7 +30,8 @@ export class InputManager {
     this.canvas.addEventListener('pointermove', this.handlePointerMove);
     this.canvas.addEventListener('pointerdown', this.handlePointerDown);
     window.addEventListener('pointerup', this.handlePointerUp);
-    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.canvas.addEventListener('wheel', this.handleWheel, { passive: false });
+    this.canvas.addEventListener('contextmenu', this.handleContextMenu);
   }
 
   public destroy(): void {
@@ -39,7 +41,23 @@ export class InputManager {
     this.canvas.removeEventListener('pointermove', this.handlePointerMove);
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
     window.removeEventListener('pointerup', this.handlePointerUp);
+    this.canvas.removeEventListener('wheel', this.handleWheel);
+    this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
   }
+
+  private handleContextMenu = (e: MouseEvent): void => {
+    e.preventDefault();
+  };
+
+  private handleWheel = (e: WheelEvent): void => {
+    if (Math.abs(e.deltaY) < 4 && Math.abs(e.deltaX) < 12) return;
+    e.preventDefault();
+    this.onUserGesture?.();
+    const now = performance.now();
+    if (now - this.lastWheelSwapMs < 120) return;
+    this.lastWheelSwapMs = now;
+    this.justPressed.add('WheelSwap');
+  };
 
   private handleKeyDown = (e: KeyboardEvent): void => {
     const tag = (e.target as HTMLElement | null)?.tagName;
@@ -131,7 +149,6 @@ export class InputManager {
       x /= len;
       y /= len;
     }
-
     return { x, y };
   }
 

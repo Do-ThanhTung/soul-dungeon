@@ -3,7 +3,7 @@ import type { AudioManager } from '../core/audio';
 import type { Camera } from '../core/camera';
 import { circleOverlap, distSq, normalize } from '../core/collision';
 import type { InputManager } from '../core/input';
-import type { SaveManager } from '../core/save';
+import type { AchievementConfig, SaveManager } from '../core/save';
 import type { BuffConfig, Direction, Scene, Vec2 } from '../core/types';
 import {
   getBossForFloor,
@@ -36,7 +36,6 @@ import {
 import type { RunSummary } from './gameover';
 import { ArenaRoom } from './room';
 import { purchaseShopItem, renderShopRoom } from './shop';
-
 import { generateRandomSeed } from '../core/random';
 
 interface BlastRing {
@@ -66,6 +65,10 @@ interface AutoTurret {
 }
 
 const VICTORY_FLOOR = 3;
+const MAX_ROOM_PICKUPS = 48;
+const MAX_BLAST_RINGS = 16;
+const MAX_LIGHTNING_ARCS = 24;
+const COMBO_DURATION = 4.0;
 
 export class DungeonScene implements Scene {
   private readonly assets: AssetManager;
@@ -76,6 +79,7 @@ export class DungeonScene implements Scene {
   private readonly save: SaveManager;
   private readonly getFps: () => number;
   private readonly onRunEnd: (summary: RunSummary) => void;
+  private readonly onActiveChanged?: (active: boolean) => void;
 
   private selectedHeroId = 'knight';
   private runSeed = generateRandomSeed();
@@ -91,13 +95,25 @@ export class DungeonScene implements Scene {
   private turrets: AutoTurret[] = [];
   private hazards: HazardTelegraph[] = [];
   private bullets = new BulletPool(360);
-  private effects = new EffectsPool(260);
+  private effects = new EffectsPool(260, 60, 24);
   private blastRings: BlastRing[] = [];
   private lightningArcs: LightningArc[] = [];
 
   private floor = 1;
   private roomsClearedTotal = 0;
   private kills = 0;
+  private bossKillsThisRun = 0;
+  private score = 0;
+  private combo = 0;
+  private comboTimer = 0;
+  private maxCombo = 0;
+  private bankedGems = 0;
+  private bankedKills = 0;
+  private bankedBossKills = 0;
+  private unlockedAchievementsThisRun: AchievementConfig[] = [];
+  private hurtVignetteTimer = 0;
+  private roomFadeAlpha = 0;
+
   private paused = false;
   private runEnded = false;
   private doorCooldown = 0;
@@ -112,7 +128,8 @@ export class DungeonScene implements Scene {
     hud: Hud,
     save: SaveManager,
     getFps: () => number,
-    onRunEnd: (summary: RunSummary) => void
+    onRunEnd: (summary: RunSummary) => void,
+    onActiveChanged?: (active: boolean) => void
   ) {
     this.assets = assets;
     this.audio = audio;
@@ -122,6 +139,7 @@ export class DungeonScene implements Scene {
     this.save = save;
     this.getFps = getFps;
     this.onRunEnd = onRunEnd;
+    this.onActiveChanged = onActiveChanged;
   }
 
   public setRunConfig(heroId: string, seed: number): void {
@@ -132,6 +150,8 @@ export class DungeonScene implements Scene {
   public enter(): void {
     this.input.clearAll();
     this.hud.setVisible(true);
+    this.onActiveChanged?.(true);
+    this.audio.setBgm('dungeon');
     this.resetRun();
   }
 
@@ -139,6 +159,7 @@ export class DungeonScene implements Scene {
     this.paused = false;
     this.input.clearAll();
     this.hud.setVisible(false);
+    this.onActiveChanged?.(false);
     this.bullets.clear();
     this.effects.clear();
     this.blastRings.length = 0;
@@ -177,6 +198,16 @@ export class DungeonScene implements Scene {
     this.floor = 1;
     this.roomsClearedTotal = 0;
     this.kills = 0;
+    this.bossKillsThisRun = 0;
+    this.score = 0;
+    this.combo = 0;
+    this.comboTimer = 0;
+    this.maxCombo = 0;
+    this.bankedGems = 0;
+    this.bankedKills = 0;
+    this.bankedBossKills = 0;
+    this.unlockedAchievementsThisRun = [];
+    this.hurtVignetteTimer = 0;
 
     const heroCfg = getCharacterById(this.selectedHeroId);
     const startWeapon = getWeaponById(heroCfg.startingWeaponId);
@@ -199,12 +230,77 @@ export class DungeonScene implements Scene {
     this.enterFloor(1);
   }
 
+  private pushPickup(p: Pickup): void {
+    const list = this.currentNode.pickups;
+    if (list.length >= MAX_ROOM_PICKUPS) {
+      const idx = list.findIndex((item) => item.kind !== 'weapon');
+      if (idx >= 0) {
+        list.splice(idx, 1);
+      } else {
+        list.shift();
+      }
+    }
+    list.push(p);
+  }
+
+  private bankMidRunProgress(): void {
+    const deltaGems = Math.max(0, this.player.gems - this.bankedGems);
+    const deltaKills = Math.max(0, this.kills - this.bankedKills);
+    const deltaBoss = Math.max(0, this.bossKillsThisRun - this.bankedBossKills);
+    this.bankedGems += deltaGems;
+    this.bankedKills += deltaKills;
+    this.bankedBossKills += deltaBoss;
+
+    const unlocked = this.save.bankProgress(
+      deltaGems,
+      deltaKills,
+      deltaBoss,
+      this.floor,
+      this.score,
+      this.maxCombo
+    );
+    if (unlocked.length > 0) {
+      this.unlockedAchievementsThisRun.push(...unlocked);
+      this.audio.play('achievement');
+      const first = unlocked[0];
+      this.hud.showBanner(`THÀNH TỰU: ${first.name.toUpperCase()} (+${first.rewardGems} GEM)`, 2.8, false);
+    }
+  }
+
+  private addKillScore(basePoints: number): void {
+    this.combo++;
+    this.comboTimer = COMBO_DURATION;
+    if (this.combo > this.maxCombo) {
+      this.maxCombo = this.combo;
+    }
+    const mult = 1 + Math.min(20, this.combo - 1) * 0.15;
+    this.score += Math.round(basePoints * this.floor * mult);
+  }
+
   private finishRun(victory: boolean): void {
     if (this.runEnded) return;
     this.runEnded = true;
     const bonusVictoryGems = victory ? 50 : 0;
+    if (victory) {
+      this.score += 3000;
+    }
     const totalGems = this.player.gems + bonusVictoryGems;
-    this.save.recordRun(totalGems, this.floor, this.kills);
+    const unbankedGems = Math.max(0, totalGems - this.bankedGems);
+    const unbankedKills = Math.max(0, this.kills - this.bankedKills);
+    const unbankedBossKills = Math.max(0, this.bossKillsThisRun - this.bankedBossKills);
+
+    const record = this.save.recordRun({
+      unbankedGems,
+      unbankedKills,
+      unbankedBossKills,
+      heroName: this.player.config.name,
+      floorReached: this.floor,
+      totalRunKills: this.kills,
+      score: this.score,
+      maxCombo: this.maxCombo,
+      victory
+    });
+    const allUnlocked = [...this.unlockedAchievementsThisRun, ...record.unlockedAchievements];
     this.onRunEnd({
       victory,
       heroId: this.player.config.id,
@@ -212,7 +308,11 @@ export class DungeonScene implements Scene {
       floor: this.floor,
       roomsCleared: this.roomsClearedTotal,
       kills: this.kills,
-      gemsEarned: totalGems
+      gemsEarned: totalGems,
+      score: this.score,
+      maxCombo: this.maxCombo,
+      leaderboardRank: record.rank,
+      unlockedAchievements: allUnlocked.map((a) => `${a.name} (+${a.rewardGems} GEM)`)
     });
   }
 
@@ -240,6 +340,7 @@ export class DungeonScene implements Scene {
     this.currentCol = col;
     this.currentRow = row;
     this.currentNode = node;
+    this.roomFadeAlpha = 0.85;
     revealNeighbors(this.floorMap.grid, col, row);
 
     const layoutVar =
@@ -271,8 +372,11 @@ export class DungeonScene implements Scene {
       if (node.kind === 'boss') {
         this.spawnBiomeBoss();
       } else {
+        this.audio.setBgm('dungeon');
         this.spawnRoomEnemies();
       }
+    } else {
+      this.audio.setBgm('dungeon');
     }
   }
 
@@ -280,6 +384,7 @@ export class DungeonScene implements Scene {
     const bossCfg = getBossForFloor(this.floor);
     const c = this.room.getCenter();
     this.boss = new Boss(bossCfg, c.x, c.y, this.floor);
+    this.audio.setBgm('boss');
     this.audio.play('boss_roar');
     this.camera.shake(4.0, 0.25);
     this.hud.showBanner(`BOSS XUẤT HIỆN: ${bossCfg.name.toUpperCase()}!`, 2.4, true);
@@ -603,18 +708,20 @@ export class DungeonScene implements Scene {
     if (!e) return;
     this.enemies.splice(index, 1);
     this.kills++;
+    this.addKillScore(100);
     if (this.player.onEnemyKilled()) {
       this.effects.spawnDamageText(this.player.x, this.player.y - 8, '+1 HP', '#80ed99');
     }
     this.audio.play('enemy_die');
     this.camera.shake(2.0, 0.11);
+    this.effects.spawnDeathGhost(e.x, e.y, e.config.spriteKey, 16);
     this.effects.burst(e.x, e.y, '#52b788', 12, 72);
 
     const coins = Math.max(1, e.config.coinDrop);
     for (let c = 0; c < coins; c++) {
-      this.currentNode.pickups.push(createPickup('coin', e.x, e.y, 1));
+      this.pushPickup(createPickup('coin', e.x, e.y, 1));
     }
-    this.currentNode.pickups.push(createPickup('energy', e.x, e.y, e.config.energyDrop));
+    this.pushPickup(createPickup('energy', e.x, e.y, e.config.energyDrop));
 
     if (e.config.behavior === 'exploder') {
       this.triggerExplosion(
@@ -638,18 +745,22 @@ export class DungeonScene implements Scene {
     this.hazards.length = 0;
     this.bullets.clear();
     this.kills++;
+    this.bossKillsThisRun++;
+    this.addKillScore(1500);
+    this.audio.setBgm('dungeon');
 
     this.audio.play('explode');
     this.camera.shake(6.0, 0.4);
+    this.effects.spawnDeathGhost(bx, by, cfg.spriteKey, 32);
     this.effects.burst(bx, by, cfg.accentColor, 34, 115);
 
-    this.currentNode.pickups.push(createPickup('gem', bx - 10, by, cfg.gemReward));
+    this.pushPickup(createPickup('gem', bx - 10, by, cfg.gemReward));
     for (let i = 0; i < 8; i++) {
-      this.currentNode.pickups.push(createPickup('coin', bx, by, Math.ceil(cfg.coinReward / 8)));
+      this.pushPickup(createPickup('coin', bx, by, Math.ceil(cfg.coinReward / 8)));
     }
     const luckBonus = this.save.getBonus('chest_luck');
     const bossWeapon = getRandomWeapon(0.28 + luckBonus, this.player.weapons.map((w) => w.id));
-    this.currentNode.pickups.push(createPickup('weapon', bx + 16, by + 12, 1, bossWeapon));
+    this.pushPickup(createPickup('weapon', bx + 16, by + 12, 1, bossWeapon));
   }
 
   private tryInteract(): boolean {
@@ -814,6 +925,14 @@ export class DungeonScene implements Scene {
     }
 
     this.doorCooldown = Math.max(0, this.doorCooldown - dt);
+    this.roomFadeAlpha = Math.max(0, this.roomFadeAlpha - dt * 3.4);
+    this.hurtVignetteTimer = Math.max(0, this.hurtVignetteTimer - dt);
+    if (this.comboTimer > 0) {
+      this.comboTimer = Math.max(0, this.comboTimer - dt);
+      if (this.comboTimer === 0) {
+        this.combo = 0;
+      }
+    }
 
     const moveVec = this.input.getMoveVector();
     let aimWorld: Vec2 | null = null;
@@ -859,10 +978,28 @@ export class DungeonScene implements Scene {
       }
     }
 
+    if (this.input.consumePress('WheelSwap')) {
+      if (this.player.swapWeapon()) {
+        this.audio.play('ui_click');
+        this.effects.spawnDamageText(
+          this.player.x,
+          this.player.y - 6,
+          this.player.activeWeapon.name,
+          '#ffd166'
+        );
+      }
+    }
+
     if (this.input.consumePress('KeyE')) {
       if (!this.tryInteract()) {
         if (this.player.swapWeapon()) {
           this.audio.play('ui_click');
+          this.effects.spawnDamageText(
+            this.player.x,
+            this.player.y - 6,
+            this.player.activeWeapon.name,
+            '#ffd166'
+          );
         }
       }
     }
@@ -1145,6 +1282,7 @@ export class DungeonScene implements Scene {
           b.active = false;
           const dir = normalize(b.vx, b.vy);
           if (this.player.takeDamage(b.damage, dir.x * b.knockback, dir.y * b.knockback)) {
+            this.hurtVignetteTimer = 0.22;
             this.audio.play('player_hurt');
             this.camera.shake(3.4, 0.16);
             this.effects.burst(this.player.x, this.player.y, '#ef476f', 8, 70);
@@ -1162,12 +1300,14 @@ export class DungeonScene implements Scene {
       (p: Pickup) => {
         if (p.kind === 'coin') {
           this.player.coins += p.value;
+          this.score += 10 * p.value;
           this.audio.play('pickup');
         } else if (p.kind === 'energy') {
           this.player.energy = Math.min(this.player.maxEnergy, this.player.energy + p.value);
           this.audio.play('pickup');
         } else if (p.kind === 'gem') {
           this.player.gems += p.value;
+          this.score += 50 * p.value;
           this.audio.play('pickup');
         }
       }
@@ -1180,6 +1320,7 @@ export class DungeonScene implements Scene {
       this.currentNode.cleared = true;
       this.roomsClearedTotal++;
       this.player.gems += 2;
+      this.score += 250 * this.floor;
       this.audio.play('room_clear');
 
       if (this.currentNode.kind === 'boss') {
@@ -1192,6 +1333,8 @@ export class DungeonScene implements Scene {
       } else {
         this.spawnRoomClearReward(this.currentNode);
       }
+      // Auto-save progress after every cleared room / boss
+      this.bankMidRunProgress();
     }
 
     if (this.room.cleared && this.doorCooldown <= 0) {
@@ -1210,6 +1353,9 @@ export class DungeonScene implements Scene {
       }
     }
 
+    if (this.blastRings.length > MAX_BLAST_RINGS) {
+      this.blastRings.splice(0, this.blastRings.length - MAX_BLAST_RINGS);
+    }
     for (let i = this.blastRings.length - 1; i >= 0; i--) {
       this.blastRings[i].life -= dt;
       if (this.blastRings[i].life <= 0) {
@@ -1217,6 +1363,9 @@ export class DungeonScene implements Scene {
       }
     }
 
+    if (this.lightningArcs.length > MAX_LIGHTNING_ARCS) {
+      this.lightningArcs.splice(0, this.lightningArcs.length - MAX_LIGHTNING_ARCS);
+    }
     for (let i = this.lightningArcs.length - 1; i >= 0; i--) {
       this.lightningArcs[i].life -= dt;
       if (this.lightningArcs[i].life <= 0) {
@@ -1254,6 +1403,9 @@ export class DungeonScene implements Scene {
       fps: this.getFps(),
       bulletCount: this.bullets.activeCount,
       kills: this.kills,
+      score: this.score,
+      combo: this.combo,
+      hurtVignette: this.hurtVignetteTimer > 0,
       paused: this.paused,
       dead: false,
       buffChoices: this.pendingBuffChoices,
@@ -1457,7 +1609,7 @@ export class DungeonScene implements Scene {
       ctx.restore();
     }
 
-    this.effects.render(ctx);
+    this.effects.render(ctx, this.assets);
 
     if (!this.input.usingTouch && !this.paused && !this.pendingBuffChoices && this.player.isAlive) {
       const aim = this.camera.screenToWorld(this.input.mouseScreen.x, this.input.mouseScreen.y);
@@ -1468,6 +1620,12 @@ export class DungeonScene implements Scene {
       ctx.fillRect(ax + 2, ay, 3, 1);
       ctx.fillRect(ax, ay - 4, 1, 3);
       ctx.fillRect(ax, ay + 2, 1, 3);
+    }
+
+    if (this.roomFadeAlpha > 0.01) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = `rgba(8, 7, 13, ${this.roomFadeAlpha.toFixed(2)})`;
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
     }
   }
 }

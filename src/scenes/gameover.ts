@@ -11,6 +11,10 @@ export interface RunSummary {
   roomsCleared: number;
   kills: number;
   gemsEarned: number;
+  score: number;
+  maxCombo: number;
+  leaderboardRank: number;
+  unlockedAchievements: string[];
 }
 
 export class GameOverScene implements Scene {
@@ -27,7 +31,11 @@ export class GameOverScene implements Scene {
     floor: 1,
     roomsCleared: 0,
     kills: 0,
-    gemsEarned: 0
+    gemsEarned: 0,
+    score: 0,
+    maxCombo: 0,
+    leaderboardRank: 0,
+    unlockedAchievements: []
   };
   private bgTime = 0;
 
@@ -50,24 +58,34 @@ export class GameOverScene implements Scene {
   }
 
   public enter(): void {
+    this.audio.setBgm('menu');
     const s = this.summary;
     const heading = s.victory ? 'CHIẾN THẮNG HẦM NGỤC!' : 'GAME OVER';
     const headColor = s.victory ? '#80ed99' : '#ef476f';
+    const rankStr =
+      s.leaderboardRank > 0 ? ` · Hạng #${s.leaderboardRank} BXH` : '';
+    const achBox =
+      s.unlockedAchievements.length > 0
+        ? `<div class="go-achievements-box"><strong>THÀNH TỰU MỚI:</strong><br/>${s.unlockedAchievements.join('<br/>')}</div>`
+        : '';
 
     this.uiRoot.innerHTML = `
       <div class="screen-overlay">
         <div class="hud-panel gameover-container">
-          <h1 style="color:${headColor};font-size:28px;letter-spacing:2px;">${heading}</h1>
+          <h1 style="color:${headColor};font-size:26px;letter-spacing:2px;">${heading}</h1>
           <div class="gameover-grid">
+            <div class="go-stat"><span>Điểm số${rankStr}</span><strong style="color:#ffd166">${s.score.toLocaleString('vi-VN')}</strong></div>
+            <div class="go-stat"><span>Combo tối đa</span><strong style="color:#ff8fa3">x${s.maxCombo}</strong></div>
             <div class="go-stat"><span>Nhân vật</span><strong>${s.heroName}</strong></div>
             <div class="go-stat"><span>Tầng đạt được</span><strong>Tầng ${s.floor}</strong></div>
             <div class="go-stat"><span>Số phòng đã clear</span><strong>${s.roomsCleared}</strong></div>
             <div class="go-stat"><span>Số quái đã diệt</span><strong>${s.kills}</strong></div>
             <div class="go-stat"><span>Gem nhận được</span><strong style="color:#c77dff">+${s.gemsEarned} GEM</strong></div>
-            <div class="go-stat"><span>Tổng Gem hiện có</span><strong style="color:#ffd166">${this.save.data.gems} GEM</strong></div>
+            <div class="go-stat"><span>Tổng Gem hiện có</span><strong style="color:#80ed99">${this.save.data.gems} GEM</strong></div>
           </div>
+          ${achBox}
           <div class="select-footer">
-            <button class="pixel-btn" id="btn-go-menu" type="button">Về Menu (Nâng cấp Gem)</button>
+            <button class="pixel-btn" id="btn-go-menu" type="button">Về Menu (BXH & Gem)</button>
             <button class="pixel-btn primary" id="btn-go-replay" type="button">Chơi lại ngay</button>
           </div>
         </div>

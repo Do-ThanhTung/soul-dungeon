@@ -1,3 +1,5 @@
+import type { AudioManager } from '../core/audio';
+import type { SaveManager } from '../core/save';
 import type { BuffConfig } from '../core/types';
 import { getRarityColor, getRarityLabelVi } from '../data';
 import type { Boss } from '../entities/boss';
@@ -18,6 +20,9 @@ export interface HudState {
   fps: number;
   bulletCount: number;
   kills: number;
+  score: number;
+  combo: number;
+  hurtVignette: boolean;
   paused: boolean;
   dead: boolean;
   buffChoices: BuffConfig[] | null;
@@ -28,7 +33,10 @@ export interface HudState {
 
 export class Hud {
   private root: HTMLElement;
+  private audio: AudioManager;
+  private save: SaveManager;
 
+  private hurtVignetteEl!: HTMLElement;
   private hpFill!: HTMLElement;
   private hpText!: HTMLElement;
   private armorFill!: HTMLElement;
@@ -36,6 +44,8 @@ export class Hud {
   private energyFill!: HTMLElement;
   private energyText!: HTMLElement;
   private currencyText!: HTMLElement;
+  private scoreText!: HTMLElement;
+  private comboBadge!: HTMLElement;
   private buffsStrip!: HTMLElement;
 
   private bossBar!: HTMLElement;
@@ -56,6 +66,9 @@ export class Hud {
   private bannerTimer = 0;
 
   private pauseOverlay!: HTMLElement;
+  private pauseMuteBtn!: HTMLButtonElement;
+  private pauseVolSlider!: HTMLInputElement;
+  private pauseVolLabel!: HTMLElement;
   private deathOverlay!: HTMLElement;
   private deathStats!: HTMLElement;
   private buffOverlay!: HTMLElement;
@@ -72,12 +85,16 @@ export class Hud {
 
   constructor(
     root: HTMLElement,
+    audio: AudioManager,
+    save: SaveManager,
     onResume: () => void,
     onRestart: () => void,
     onSelectWeapon: (slotIndex: number) => void,
     onPickBuff: (buff: BuffConfig) => void
   ) {
     this.root = root;
+    this.audio = audio;
+    this.save = save;
     this.onResume = onResume;
     this.onRestart = onRestart;
     this.onSelectWeapon = onSelectWeapon;
@@ -91,11 +108,23 @@ export class Hud {
       this.pauseOverlay.classList.remove('visible');
       this.deathOverlay.classList.remove('visible');
       this.buffOverlay.classList.remove('visible');
+      this.hurtVignetteEl.classList.remove('visible');
+    } else {
+      this.syncPauseAudioUi();
     }
+  }
+
+  private syncPauseAudioUi(): void {
+    const pct = Math.round(this.audio.getVolume() * 100);
+    this.pauseVolSlider.value = String(pct);
+    this.pauseVolLabel.textContent = `${pct}%`;
+    this.pauseMuteBtn.textContent = this.audio.isMuted() ? 'ÂM: TẮT' : 'ÂM: BẬT';
   }
 
   private mount(): void {
     this.root.innerHTML = `
+      <div class="hud-hurt-vignette" id="hud-hurt-vignette"></div>
+
       <div class="hud-panel hud-top-left">
         <div class="hud-bar-row">
           <span class="hud-bar-label">HP</span>
@@ -119,6 +148,10 @@ export class Hud {
           </div>
         </div>
         <div class="hud-currency-row" id="hud-currency-text">COIN 0 | GEM 0</div>
+        <div class="hud-score-row">
+          <span id="hud-score-text">ĐIỂM 0</span>
+          <span class="hud-combo-badge" id="hud-combo-badge">COMBO x2</span>
+        </div>
       </div>
 
       <div class="hud-buffs-strip" id="hud-buffs-strip"></div>
@@ -152,7 +185,7 @@ export class Hud {
 
       <div class="hud-panel hud-controls-hint">
         WASD: Di chuyển | Chuột trái: Bắn | SPACE: Kỹ năng<br />
-        E: Tương tác / Đổi vũ khí | 1/2: Bình HP/ENG | ESC: Tạm dừng
+        Cuộn chuột / E: Đổi vũ khí & Tương tác | 1/2: Bình HP/ENG | ESC: Tạm dừng
       </div>
 
       <div class="hud-overlay" id="hud-buff-overlay">
@@ -167,8 +200,13 @@ export class Hud {
         <div class="hud-panel hud-modal">
           <h2>TẠM DỪNG</h2>
           <p>Nhấn ESC hoặc bấm nút bên dưới để tiếp tục chiến đấu.</p>
-          <button class="pixel-btn" id="btn-resume" type="button">Tiếp tục</button>
-          <button class="pixel-btn" id="btn-pause-restart" type="button">Chơi lại / Menu</button>
+          <div class="audio-control-row">
+            <button class="pixel-btn compact" id="btn-pause-mute" type="button">ÂM: BẬT</button>
+            <input class="audio-volume-slider" id="pause-volume-slider" type="range" min="0" max="100" value="70" />
+            <span id="pause-volume-label">70%</span>
+          </div>
+          <button class="pixel-btn primary" id="btn-resume" type="button">Tiếp tục</button>
+          <button class="pixel-btn" id="btn-pause-restart" type="button">Về Menu chính</button>
         </div>
       </div>
 
@@ -181,6 +219,7 @@ export class Hud {
       </div>
     `;
 
+    this.hurtVignetteEl = this.root.querySelector('#hud-hurt-vignette') as HTMLElement;
     this.hpFill = this.root.querySelector('#hud-hp-fill') as HTMLElement;
     this.hpText = this.root.querySelector('#hud-hp-text') as HTMLElement;
     this.armorFill = this.root.querySelector('#hud-armor-fill') as HTMLElement;
@@ -188,6 +227,8 @@ export class Hud {
     this.energyFill = this.root.querySelector('#hud-energy-fill') as HTMLElement;
     this.energyText = this.root.querySelector('#hud-energy-text') as HTMLElement;
     this.currencyText = this.root.querySelector('#hud-currency-text') as HTMLElement;
+    this.scoreText = this.root.querySelector('#hud-score-text') as HTMLElement;
+    this.comboBadge = this.root.querySelector('#hud-combo-badge') as HTMLElement;
     this.buffsStrip = this.root.querySelector('#hud-buffs-strip') as HTMLElement;
 
     this.bossBar = this.root.querySelector('#hud-boss-bar') as HTMLElement;
@@ -207,6 +248,9 @@ export class Hud {
 
     this.bannerEl = this.root.querySelector('#hud-banner') as HTMLElement;
     this.pauseOverlay = this.root.querySelector('#hud-pause-overlay') as HTMLElement;
+    this.pauseMuteBtn = this.root.querySelector('#btn-pause-mute') as HTMLButtonElement;
+    this.pauseVolSlider = this.root.querySelector('#pause-volume-slider') as HTMLInputElement;
+    this.pauseVolLabel = this.root.querySelector('#pause-volume-label') as HTMLElement;
     this.deathOverlay = this.root.querySelector('#hud-death-overlay') as HTMLElement;
     this.deathStats = this.root.querySelector('#hud-death-stats') as HTMLElement;
     this.buffOverlay = this.root.querySelector('#hud-buff-overlay') as HTMLElement;
@@ -215,6 +259,23 @@ export class Hud {
     this.root.querySelector('#btn-resume')?.addEventListener('click', () => this.onResume());
     this.root.querySelector('#btn-pause-restart')?.addEventListener('click', () => this.onRestart());
     this.root.querySelector('#btn-death-restart')?.addEventListener('click', () => this.onRestart());
+
+    this.pauseMuteBtn.addEventListener('click', () => {
+      this.audio.unlock();
+      const nextMuted = !this.audio.isMuted();
+      this.audio.setMuted(nextMuted);
+      this.save.setAudioSettings(this.audio.getVolume(), nextMuted);
+      this.syncPauseAudioUi();
+      if (!nextMuted) this.audio.play('ui_click');
+    });
+
+    this.pauseVolSlider.addEventListener('input', () => {
+      this.audio.unlock();
+      const vol = Number(this.pauseVolSlider.value) / 100;
+      this.audio.setVolume(vol);
+      this.save.setAudioSettings(vol, this.audio.isMuted());
+      this.syncPauseAudioUi();
+    });
   }
 
   public showBanner(message: string, duration = 2.4, danger = false): void {
@@ -300,6 +361,7 @@ export class Hud {
 
   public update(dt: number, state: HudState): void {
     const p = state.player;
+    this.hurtVignetteEl.classList.toggle('visible', state.hurtVignette);
 
     const hpPct = (p.hp / Math.max(1, p.maxHp)) * 100;
     this.hpFill.style.width = `${hpPct}%`;
@@ -318,8 +380,12 @@ export class Hud {
     this.energyText.textContent = `${Math.floor(p.energy)} / ${p.maxEnergy}`;
 
     this.currencyText.innerHTML = `<span style="color:#ffd166">COIN ${p.coins}</span> · <span style="color:#c77dff">GEM ${p.gems}</span> · <span style="color:#ef476f">[1]HP:${p.hpPotions}</span> <span style="color:#4cc9f0">[2]EN:${p.energyPotions}</span>`;
+    this.scoreText.textContent = `ĐIỂM ${state.score.toLocaleString('vi-VN')}`;
+    this.comboBadge.classList.toggle('visible', state.combo >= 2);
+    if (state.combo >= 2) {
+      this.comboBadge.textContent = `COMBO x${state.combo}`;
+    }
 
-    // Boss bar (3 Phases!)
     const boss = state.boss;
     const showBoss = Boolean(boss && boss.isAlive);
     this.bossBar.classList.toggle('visible', showBoss);
@@ -368,7 +434,11 @@ export class Hud {
     }
 
     const modalOpen = Boolean(state.buffChoices && state.buffChoices.length > 0);
-    this.pauseOverlay.classList.toggle('visible', state.paused && !state.dead && !modalOpen);
+    const shouldPauseShow = state.paused && !state.dead && !modalOpen;
+    if (shouldPauseShow && !this.pauseOverlay.classList.contains('visible')) {
+      this.syncPauseAudioUi();
+    }
+    this.pauseOverlay.classList.toggle('visible', shouldPauseShow);
     this.deathOverlay.classList.toggle('visible', state.dead);
     if (state.dead) {
       this.deathStats.textContent = `Tầng: ${state.floor} | Phòng đã clear: ${state.roomsClearedTotal} | Quái đã diệt: ${state.kills}`;

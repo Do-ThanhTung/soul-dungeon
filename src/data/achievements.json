@@ -1,0 +1,56 @@
+[
+  {
+    "id": "first_blood",
+    "name": "Khởi Đầu Hầm Ngục",
+    "description": "Tiêu diệt tổng cộng 10 quái vật",
+    "metric": "totalKills",
+    "target": 10,
+    "rewardGems": 10,
+    "color": "#80ed99"
+  },
+  {
+    "id": "slayer_100",
+    "name": "Đồ Sát Hầm Ngục",
+    "description": "Tiêu diệt tổng cộng 100 quái vật",
+    "metric": "totalKills",
+    "target": 100,
+    "rewardGems": 30,
+    "color": "#ef476f"
+  },
+  {
+    "id": "combo_10",
+    "name": "Bậc Thầy Combo",
+    "description": "Đạt chuỗi Combo x10 trong một lượt chơi",
+    "metric": "bestCombo",
+    "target": 10,
+    "rewardGems": 15,
+    "color": "#ffd166"
+  },
+  {
+    "id": "floor_3",
+    "name": "Chinh Phục Tầng 3",
+    "description": "Vượt qua Tầng 3 và đánh bại Boss cuối",
+    "metric": "victories",
+    "target": 1,
+    "rewardGems": 40,
+    "color": "#c77dff"
+  },
+  {
+    "id": "boss_hunter",
+    "name": "Thợ Săn Boss",
+    "description": "Hạ gục tổng cộng 3 con Boss",
+    "metric": "bossKills",
+    "target": 3,
+    "rewardGems": 25,
+    "color": "#ff9f1c"
+  },
+  {
+    "id": "score_10k",
+    "name": "Huyền Thoại Điểm Số",
+    "description": "Đạt từ 10.000 điểm trở lên trong một lượt",
+    "metric": "bestScore",
+    "target": 10000,
+    "rewardGems": 25,
+    "color": "#4cc9f0"
+  }
+]

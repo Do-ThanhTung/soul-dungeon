@@ -12,6 +12,8 @@ export interface Pickup {
   y: number;
   vx: number;
   vy: number;
+  z: number;
+  vz: number;
   value: number;
   weapon?: WeaponConfig;
   age: number;
@@ -28,7 +30,7 @@ export function createPickup(
   weapon?: WeaponConfig
 ): Pickup {
   const angle = Math.random() * Math.PI * 2;
-  const speed = kind === 'weapon' ? 18 : 35 + Math.random() * 30;
+  const speed = kind === 'weapon' ? 22 : 36 + Math.random() * 34;
   return {
     id: nextPickupId++,
     kind,
@@ -36,6 +38,8 @@ export function createPickup(
     y,
     vx: Math.cos(angle) * speed,
     vy: Math.sin(angle) * speed,
+    z: 2,
+    vz: kind === 'weapon' ? 95 : 75 + Math.random() * 45,
     value,
     weapon,
     age: 0,
@@ -62,18 +66,32 @@ export function updatePickups(
     p.vx *= damp;
     p.vy *= damp;
 
+    // Vertical drop pop & bounce physics
+    if (p.z > 0 || p.vz > 0) {
+      p.vz -= 340 * dt;
+      p.z += p.vz * dt;
+      if (p.z <= 0) {
+        p.z = 0;
+        if (Math.abs(p.vz) > 22) {
+          p.vz = -p.vz * 0.45;
+        } else {
+          p.vz = 0;
+        }
+      }
+    }
+
     if (p.kind === 'coin' || p.kind === 'energy' || p.kind === 'gem') {
       const dSq = distSq(p.x, p.y, playerX, playerY);
-      if (dSq < collectRangeSq && p.age > 0.15) {
+      if (dSq < collectRangeSq && p.age > 0.18) {
         p.collected = true;
         onCollectAuto(p);
         pickups.splice(i, 1);
         continue;
       }
-      if (dSq < magnetRangeSq && p.age > 0.2) {
+      if (dSq < magnetRangeSq && p.age > 0.25) {
         const dir = normalize(playerX - p.x, playerY - p.y);
-        p.x += dir.x * 135 * dt;
-        p.y += dir.y * 135 * dt;
+        p.x += dir.x * 140 * dt;
+        p.y += dir.y * 140 * dt;
       }
     }
   }
@@ -93,44 +111,50 @@ export function renderPickups(
     const p = pickups[i];
     const rx = Math.round(p.x);
     const ry = Math.round(p.y);
-    const bob = Math.round(Math.sin(p.age * 5) * 1.5);
+    const idleBob = p.z <= 0.1 ? Math.sin(p.age * 5) * 1.4 : 0;
+    const lift = Math.round(p.z - idleBob);
+
+    // Subtle ground shadow scales inversely with height
+    const shadowAlpha = Math.max(0.15, 0.42 - p.z * 0.015);
+    ctx.fillStyle = `rgba(0, 0, 0, ${shadowAlpha.toFixed(2)})`;
 
     if (p.kind === 'coin') {
+      ctx.fillRect(rx - 2, ry + 2, 4, 2);
       ctx.fillStyle = '#14111c';
-      ctx.fillRect(rx - 3, ry - 3 + bob, 6, 6);
+      ctx.fillRect(rx - 3, ry - 3 - lift, 6, 6);
       ctx.fillStyle = '#ffd166';
-      ctx.fillRect(rx - 2, ry - 2 + bob, 4, 4);
+      ctx.fillRect(rx - 2, ry - 2 - lift, 4, 4);
       ctx.fillStyle = '#fff3b0';
-      ctx.fillRect(rx - 1, ry - 1 + bob, 2, 2);
+      ctx.fillRect(rx - 1, ry - 1 - lift, 2, 2);
     } else if (p.kind === 'energy') {
+      ctx.fillRect(rx - 2, ry + 2, 4, 2);
       ctx.fillStyle = '#14111c';
-      ctx.fillRect(rx - 3, ry - 3 + bob, 6, 6);
+      ctx.fillRect(rx - 3, ry - 3 - lift, 6, 6);
       ctx.fillStyle = '#4cc9f0';
-      ctx.fillRect(rx - 2, ry - 2 + bob, 4, 4);
+      ctx.fillRect(rx - 2, ry - 2 - lift, 4, 4);
       ctx.fillStyle = '#caf0f8';
-      ctx.fillRect(rx - 1, ry - 1 + bob, 2, 2);
+      ctx.fillRect(rx - 1, ry - 1 - lift, 2, 2);
     } else if (p.kind === 'gem') {
+      ctx.fillRect(rx - 2, ry + 3, 4, 2);
       ctx.fillStyle = '#14111c';
-      ctx.fillRect(rx - 3, ry - 4 + bob, 6, 8);
+      ctx.fillRect(rx - 3, ry - 4 - lift, 6, 8);
       ctx.fillStyle = '#c77dff';
-      ctx.fillRect(rx - 2, ry - 3 + bob, 4, 6);
+      ctx.fillRect(rx - 2, ry - 3 - lift, 4, 6);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(rx - 1, ry - 2 + bob, 2, 2);
+      ctx.fillRect(rx - 1, ry - 2 - lift, 2, 2);
     } else if (p.kind === 'weapon' && p.weapon) {
-      // Rarity glow pedestal
       const rarityColor = getRarityColor(p.weapon.rarity);
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.fillRect(rx - 7, ry + 5, 14, 3);
       ctx.strokeStyle = rarityColor;
       ctx.lineWidth = 1;
-      ctx.strokeRect(rx - 8, ry - 8 + bob, 16, 16);
+      ctx.strokeRect(rx - 8, ry - 8 - lift, 16, 16);
 
       const sprite = assets.get(p.weapon.spriteKey);
       if (sprite) {
-        ctx.drawImage(sprite, rx - 8, ry - 8 + bob, 16, 16);
+        ctx.drawImage(sprite, rx - 8, ry - 8 - lift, 16, 16);
       } else {
         ctx.fillStyle = rarityColor;
-        ctx.fillRect(rx - 5, ry - 2 + bob, 10, 4);
+        ctx.fillRect(rx - 5, ry - 2 - lift, 10, 4);
       }
 
       const dSq = distSq(p.x, p.y, playerX, playerY);
@@ -141,7 +165,6 @@ export function renderPickups(
     }
   }
 
-  // Draw floating interact prompt for nearest floor weapon
   if (nearestWeapon && nearestWeapon.weapon) {
     const rx = Math.round(nearestWeapon.x);
     const ry = Math.round(nearestWeapon.y) - 14;
