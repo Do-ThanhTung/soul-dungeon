@@ -42,6 +42,8 @@ export class InputManager {
   }
 
   private handleKeyDown = (e: KeyboardEvent): void => {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     this.onUserGesture?.();
     const code = e.code;
     if (
@@ -63,13 +65,17 @@ export class InputManager {
     this.keys.delete(e.code);
   };
 
-  private handleBlur = (): void => {
+  public clearAll(): void {
     this.keys.clear();
     this.justPressed.clear();
     this.mouseDown = false;
     this.mobileFire = false;
     this.mobileMove.x = 0;
     this.mobileMove.y = 0;
+  }
+
+  private handleBlur = (): void => {
+    this.clearAll();
   };
 
   private handlePointerMove = (e: PointerEvent): void => {

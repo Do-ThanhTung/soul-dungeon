@@ -11,6 +11,9 @@ export interface MeleeSlash {
   damage: number;
   knockback: number;
   destroysEnemyBullets: boolean;
+  freezeDuration: number;
+  chainLightning: number;
+  chainRange: number;
   color: string;
   life: number;
   maxLife: number;
@@ -66,6 +69,7 @@ export class Player {
   public fireRateMult = 1;
   public speedMult = 1;
   public armorRegenMult = 1;
+  public energyRegenRate = 0;
   public vampiricLevel = 0;
   public vampiricKillCounter = 0;
 
@@ -255,6 +259,9 @@ export class Player {
         damage: finalDamage,
         knockback: weapon.knockback,
         destroysEnemyBullets: weapon.destroysEnemyBullets ?? true,
+        freezeDuration: weapon.freezeDuration ?? 0,
+        chainLightning: weapon.chainLightning ?? 0,
+        chainRange: weapon.chainRange ?? 60,
         color: stealthMult > 1 ? '#ff4d6d' : weapon.bulletColor,
         life: weapon.bulletLife || 0.16,
         maxLife: weapon.bulletLife || 0.16
@@ -289,7 +296,10 @@ export class Player {
           pierce: weapon.pierce ?? 0,
           bounces: weapon.bounces ?? 0,
           homing: weapon.homing ?? 0,
-          explosiveRadius: weapon.explosiveRadius ?? 0
+          explosiveRadius: weapon.explosiveRadius ?? 0,
+          freezeDuration: weapon.freezeDuration ?? 0,
+          chainLightning: weapon.chainLightning ?? 0,
+          chainRange: weapon.chainRange ?? 60
         });
       }
     }
@@ -356,6 +366,10 @@ export class Player {
         this.maxEnergy += buff.value;
         this.energy = Math.min(this.maxEnergy, this.energy + buff.value + 20);
         break;
+      case 'energy_regen':
+        this.energyRegenRate += buff.value;
+        this.energy = Math.min(this.maxEnergy, this.energy + 35);
+        break;
       case 'armor_regen':
         this.armorRegenMult += buff.value;
         break;
@@ -418,6 +432,10 @@ export class Player {
         this.armor = Math.min(this.maxArmor, this.armor + gain);
         this.armorRegenAccum -= gain;
       }
+    }
+
+    if (this.energyRegenRate > 0 && this.energy < this.maxEnergy) {
+      this.energy = Math.min(this.maxEnergy, this.energy + this.energyRegenRate * dt);
     }
 
     if (this.dashTimer > 0) {

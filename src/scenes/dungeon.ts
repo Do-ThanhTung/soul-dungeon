@@ -37,11 +37,22 @@ import type { RunSummary } from './gameover';
 import { ArenaRoom } from './room';
 import { purchaseShopItem, renderShopRoom } from './shop';
 
+import { generateRandomSeed } from '../core/random';
+
 interface BlastRing {
   x: number;
   y: number;
   radius: number;
   color: string;
+  life: number;
+  maxLife: number;
+}
+
+interface LightningArc {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
   life: number;
   maxLife: number;
 }
@@ -67,6 +78,7 @@ export class DungeonScene implements Scene {
   private readonly onRunEnd: (summary: RunSummary) => void;
 
   private selectedHeroId = 'knight';
+  private runSeed = generateRandomSeed();
   private floorMap!: DungeonFloorMap;
   private currentCol = 2;
   private currentRow = 2;
@@ -81,6 +93,7 @@ export class DungeonScene implements Scene {
   private bullets = new BulletPool(360);
   private effects = new EffectsPool(260);
   private blastRings: BlastRing[] = [];
+  private lightningArcs: LightningArc[] = [];
 
   private floor = 1;
   private roomsClearedTotal = 0;
@@ -111,20 +124,25 @@ export class DungeonScene implements Scene {
     this.onRunEnd = onRunEnd;
   }
 
-  public setHero(heroId: string): void {
+  public setRunConfig(heroId: string, seed: number): void {
     this.selectedHeroId = heroId;
+    this.runSeed = seed;
   }
 
   public enter(): void {
+    this.input.clearAll();
     this.hud.setVisible(true);
     this.resetRun();
   }
 
   public exit(): void {
+    this.paused = false;
+    this.input.clearAll();
     this.hud.setVisible(false);
     this.bullets.clear();
     this.effects.clear();
     this.blastRings.length = 0;
+    this.lightningArcs.length = 0;
     this.hazards.length = 0;
     this.turrets.length = 0;
     this.boss = null;
@@ -152,6 +170,7 @@ export class DungeonScene implements Scene {
   }
 
   public resetRun(): void {
+    this.input.clearAll();
     this.paused = false;
     this.runEnded = false;
     this.pendingBuffChoices = null;
@@ -199,7 +218,7 @@ export class DungeonScene implements Scene {
 
   private enterFloor(floorNum: number): void {
     this.floor = floorNum;
-    this.floorMap = generateDungeonFloor(floorNum);
+    this.floorMap = generateDungeonFloor(floorNum, this.runSeed);
     this.currentCol = this.floorMap.startCol;
     this.currentRow = this.floorMap.startRow;
 
@@ -211,7 +230,7 @@ export class DungeonScene implements Scene {
 
     const bossCfg = getBossForFloor(floorNum);
     this.loadRoom(this.currentCol, this.currentRow);
-    this.hud.showBanner(`TẦNG ${floorNum}: ${bossCfg.biome.toUpperCase()}`, 2.4, false);
+    this.hud.showBanner(`TẦNG ${floorNum}: ${bossCfg.biome.toUpperCase()} (SEED #${this.runSeed})`, 2.4, false);
   }
 
   private loadRoom(col: number, row: number, enteredFrom?: Direction): void {
@@ -236,6 +255,7 @@ export class DungeonScene implements Scene {
 
     this.bullets.clear();
     this.blastRings.length = 0;
+    this.lightningArcs.length = 0;
     this.hazards.length = 0;
     this.turrets.length = 0;
     this.enemies = [];
@@ -319,11 +339,15 @@ export class DungeonScene implements Scene {
 
   private getBossCallbacks(): BossCallbacks {
     return {
-      onPhaseTwo: (boss) => {
+      onPhaseChange: (boss, newPhase) => {
         this.audio.play('boss_roar');
-        this.camera.shake(5.5, 0.35);
-        this.effects.burst(boss.x, boss.y, '#ff4d6d', 24, 100);
-        this.hud.showBanner(`${boss.config.name.toUpperCase()} — PHASE 2 CUỒNG NỘ!`, 2.4, true);
+        this.camera.shake(newPhase === 3 ? 6.5 : 5.0, 0.35);
+        this.effects.burst(boss.x, boss.y, newPhase === 3 ? '#ff006e' : '#ff4d6d', 26, 105);
+        const label =
+          newPhase === 3
+            ? `${boss.config.name.toUpperCase()} — PHASE 3 TUYỆT DIỆT!`
+            : `${boss.config.name.toUpperCase()} — PHASE 2 CUỒNG NỘ!`;
+        this.hud.showBanner(label, 2.5, true);
       },
       onSpawnHazard: (hazard) => {
         this.hazards.push(hazard);
@@ -332,6 +356,86 @@ export class DungeonScene implements Scene {
         this.camera.shake(intensity, duration);
       }
     };
+  }
+
+  private triggerChainLightning(
+    originX: number,
+    originY: number,
+    jumps: number,
+    range: number,
+    baseDamage: number,
+    initialHitId: number
+  ): void {
+    if (jumps <= 0) return;
+    const visited = new Set<number>([initialHitId]);
+    let curX = originX;
+    let curY = originY;
+    const shockDmg = Math.max(2, Math.round(baseDamage * 0.65));
+
+    for (let step = 0; step < jumps; step++) {
+      let bestDistSq = range * range;
+      let targetEnemyIdx = -1;
+      let targetBoss = false;
+
+      if (this.boss && this.boss.isActive && !visited.has(this.boss.id)) {
+        const d = distSq(curX, curY, this.boss.x, this.boss.y);
+        if (d < bestDistSq) {
+          bestDistSq = d;
+          targetBoss = true;
+        }
+      }
+
+      for (let i = 0; i < this.enemies.length; i++) {
+        const e = this.enemies[i];
+        if (!e.isActive || visited.has(e.id)) continue;
+        const d = distSq(curX, curY, e.x, e.y);
+        if (d < bestDistSq) {
+          bestDistSq = d;
+          targetEnemyIdx = i;
+          targetBoss = false;
+        }
+      }
+
+      if (targetBoss && this.boss) {
+        visited.add(this.boss.id);
+        this.lightningArcs.push({
+          x1: curX,
+          y1: curY,
+          x2: this.boss.x,
+          y2: this.boss.y,
+          life: 0.16,
+          maxLife: 0.16
+        });
+        curX = this.boss.x;
+        curY = this.boss.y;
+        this.effects.burst(curX, curY, '#00f5d4', 5, 55);
+        this.effects.spawnDamageText(curX, curY - 4, `${shockDmg}⚡`, '#00f5d4');
+        if (this.boss.takeDamage(shockDmg, this.getBossCallbacks())) {
+          this.handleBossKilled();
+          break;
+        }
+      } else if (targetEnemyIdx >= 0) {
+        const e = this.enemies[targetEnemyIdx];
+        visited.add(e.id);
+        this.lightningArcs.push({
+          x1: curX,
+          y1: curY,
+          x2: e.x,
+          y2: e.y,
+          life: 0.16,
+          maxLife: 0.16
+        });
+        curX = e.x;
+        curY = e.y;
+        this.effects.burst(curX, curY, '#00f5d4', 5, 55);
+        this.effects.spawnDamageText(curX, curY - 4, `${shockDmg}⚡`, '#00f5d4');
+        if (e.takeDamage(shockDmg, 0, 0)) {
+          this.handleEnemyKilled(targetEnemyIdx);
+        }
+      } else {
+        break;
+      }
+    }
   }
 
   private findNearestTargetFrom(ox: number, oy: number, maxRange = 220): Vec2 | null {
@@ -441,9 +545,15 @@ export class DungeonScene implements Scene {
         while (diff < -Math.PI) diff += Math.PI * 2;
         if (Math.abs(diff) <= slash.arcRad / 2 + 0.25) {
           const dir = normalize(dx, dy);
+          if (slash.freezeDuration > 0) {
+            e.applyFreeze(slash.freezeDuration);
+          }
           const killed = e.takeDamage(slash.damage, dir.x * slash.knockback, dir.y * slash.knockback);
           this.effects.burst(e.x, e.y, slash.color, 6, 60);
           this.effects.spawnDamageText(e.x, e.y, `${slash.damage}`, slash.color);
+          if (slash.chainLightning > 0) {
+            this.triggerChainLightning(e.x, e.y, slash.chainLightning, slash.chainRange, slash.damage, e.id);
+          }
           if (killed) {
             this.handleEnemyKilled(i);
           } else {
@@ -462,9 +572,22 @@ export class DungeonScene implements Scene {
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         if (Math.abs(diff) <= slash.arcRad / 2 + 0.25) {
+          if (slash.freezeDuration > 0) {
+            this.boss.applyFreeze(slash.freezeDuration);
+          }
           const killed = this.boss.takeDamage(slash.damage, this.getBossCallbacks());
           this.effects.burst(this.boss.x, this.boss.y, slash.color, 6, 60);
           this.effects.spawnDamageText(this.boss.x, this.boss.y, `${slash.damage}`, slash.color);
+          if (slash.chainLightning > 0) {
+            this.triggerChainLightning(
+              this.boss.x,
+              this.boss.y,
+              slash.chainLightning,
+              slash.chainRange,
+              slash.damage,
+              this.boss.id
+            );
+          }
           if (killed) {
             this.handleBossKilled();
           } else {
@@ -856,13 +979,13 @@ export class DungeonScene implements Scene {
         continue;
       }
 
-      this.room.resolveCircleCollision(enemy, enemy.radius);
+      this.room.resolveCircleCollision(enemy, enemy.radius, Boolean(enemy.config.flying));
     }
 
     for (const s of spawnedQueue) {
       const cfg = getEnemyById(s.id);
       const summoned = new Enemy(cfg, s.x, s.y, this.floor);
-      this.room.resolveCircleCollision(summoned, summoned.radius);
+      this.room.resolveCircleCollision(summoned, summoned.radius, Boolean(cfg.flying));
       this.enemies.push(summoned);
       this.effects.burst(s.x, s.y, '#c77dff', 8, 50);
     }
@@ -937,6 +1060,10 @@ export class DungeonScene implements Scene {
           circleOverlap(b.x, b.y, b.radius, this.boss.x, this.boss.y, this.boss.radius)
         ) {
           b.hitIds.add(this.boss.id);
+          if (b.freezeDuration > 0) {
+            this.boss.applyFreeze(b.freezeDuration);
+            this.effects.burst(this.boss.x, this.boss.y, '#90e0ef', 5, 50);
+          }
           if (b.explosiveRadius > 0) {
             b.active = false;
             this.triggerExplosion(b.x, b.y, b.explosiveRadius, b.damage, true, false, b.color);
@@ -944,6 +1071,16 @@ export class DungeonScene implements Scene {
             const killed = this.boss.takeDamage(b.damage, this.getBossCallbacks());
             this.effects.burst(b.x, b.y, b.color, 6, 55);
             this.effects.spawnDamageText(this.boss.x, this.boss.y, `${b.damage}`, '#ffd166');
+            if (b.chainLightning > 0) {
+              this.triggerChainLightning(
+                this.boss.x,
+                this.boss.y,
+                b.chainLightning,
+                b.chainRange,
+                b.damage,
+                this.boss.id
+              );
+            }
             if (killed) {
               this.handleBossKilled();
             } else {
@@ -961,6 +1098,11 @@ export class DungeonScene implements Scene {
             if (circleOverlap(b.x, b.y, b.radius, e.x, e.y, e.radius)) {
               b.hitIds.add(e.id);
 
+              if (b.freezeDuration > 0) {
+                e.applyFreeze(b.freezeDuration);
+                this.effects.burst(e.x, e.y, '#90e0ef', 5, 48);
+              }
+
               if (b.explosiveRadius > 0) {
                 b.active = false;
                 this.triggerExplosion(b.x, b.y, b.explosiveRadius, b.damage, true, false, b.color);
@@ -971,6 +1113,17 @@ export class DungeonScene implements Scene {
               const killed = e.takeDamage(b.damage, dir.x * b.knockback, dir.y * b.knockback);
               this.effects.burst(b.x, b.y, b.color, 5, 52);
               this.effects.spawnDamageText(e.x, e.y, `${b.damage}`, '#ffd166');
+
+              if (b.chainLightning > 0) {
+                this.triggerChainLightning(
+                  e.x,
+                  e.y,
+                  b.chainLightning,
+                  b.chainRange,
+                  b.damage,
+                  e.id
+                );
+              }
 
               if (killed) {
                 this.handleEnemyKilled(j);
@@ -1064,6 +1217,13 @@ export class DungeonScene implements Scene {
       }
     }
 
+    for (let i = this.lightningArcs.length - 1; i >= 0; i--) {
+      this.lightningArcs[i].life -= dt;
+      if (this.lightningArcs[i].life <= 0) {
+        this.lightningArcs.splice(i, 1);
+      }
+    }
+
     let camTargetX = this.player.x;
     let camTargetY = this.player.y;
     if (aimWorld && !this.input.usingTouch) {
@@ -1084,6 +1244,7 @@ export class DungeonScene implements Scene {
     this.hud.update(dt, {
       player: this.player,
       boss: this.boss,
+      seed: this.runSeed,
       floor: this.floor,
       biomeName: bossCfg.biome,
       roomLabel: this.getRoomLabel(this.currentNode),
@@ -1273,6 +1434,25 @@ export class DungeonScene implements Scene {
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (let i = 0; i < this.lightningArcs.length; i++) {
+      const arc = this.lightningArcs[i];
+      const midX = (arc.x1 + arc.x2) / 2 + (Math.random() * 8 - 4);
+      const midY = (arc.y1 + arc.y2) / 2 + (Math.random() * 8 - 4);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, arc.life / arc.maxLife);
+      ctx.strokeStyle = '#00f5d4';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(arc.x1, arc.y1);
+      ctx.lineTo(midX, midY);
+      ctx.lineTo(arc.x2, arc.y2);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
       ctx.stroke();
       ctx.restore();
     }

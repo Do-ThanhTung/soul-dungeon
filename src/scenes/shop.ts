@@ -30,10 +30,20 @@ export interface StatueProp {
   used: boolean;
 }
 
-export function createShopInventory(floor: number, excludeWeaponIds: string[] = []): ShopItem[] {
-  const shopWeapon = getRandomWeapon(0.08 * floor, excludeWeaponIds);
+export function createShopInventory(
+  floor: number,
+  excludeWeaponIds: string[] = [],
+  rng: () => number = Math.random
+): ShopItem[] {
+  const shopWeapon = getRandomWeapon(0.08 * floor, excludeWeaponIds, rng);
   const weaponCost =
-    shopWeapon.rarity === 'epic' ? 28 + floor * 4 : shopWeapon.rarity === 'rare' ? 18 + floor * 3 : 12 + floor * 2;
+    shopWeapon.rarity === 'legendary'
+      ? 36 + floor * 5
+      : shopWeapon.rarity === 'epic'
+        ? 26 + floor * 4
+        : shopWeapon.rarity === 'rare'
+          ? 18 + floor * 3
+          : 12 + floor * 2;
 
   return [
     {

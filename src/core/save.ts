@@ -16,6 +16,7 @@ export const UPGRADES: UpgradeConfig[] = upgradesRaw as UpgradeConfig[];
 export interface SaveData {
   gems: number;
   upgradeLevels: Record<string, number>;
+  unlockedHeroes: string[];
   bestFloor: number;
   totalKills: number;
   totalRuns: number;
@@ -26,7 +27,7 @@ const STORAGE_KEY = 'soul_dungeon_save_v1';
 
 function defaultSave(): SaveData {
   return {
-    gems: 30, // Starter gems so players can test meta-upgrades immediately
+    gems: 30,
     upgradeLevels: {
       max_hp: 0,
       max_armor: 0,
@@ -34,6 +35,7 @@ function defaultSave(): SaveData {
       chest_luck: 0,
       start_coins: 0
     },
+    unlockedHeroes: ['knight', 'rogue'],
     bestFloor: 0,
     totalKills: 0,
     totalRuns: 0,
@@ -54,14 +56,21 @@ export class SaveManager {
       if (!raw) return defaultSave();
       const parsed = JSON.parse(raw) as Partial<SaveData>;
       const base = defaultSave();
+      const unlocked = Array.isArray(parsed.unlockedHeroes)
+        ? Array.from(new Set([...base.unlockedHeroes, ...parsed.unlockedHeroes]))
+        : base.unlockedHeroes;
+      const selected =
+        typeof parsed.selectedHeroId === 'string' && unlocked.includes(parsed.selectedHeroId)
+          ? parsed.selectedHeroId
+          : 'knight';
       return {
         gems: typeof parsed.gems === 'number' ? parsed.gems : base.gems,
         upgradeLevels: { ...base.upgradeLevels, ...(parsed.upgradeLevels ?? {}) },
+        unlockedHeroes: unlocked,
         bestFloor: typeof parsed.bestFloor === 'number' ? parsed.bestFloor : 0,
         totalKills: typeof parsed.totalKills === 'number' ? parsed.totalKills : 0,
         totalRuns: typeof parsed.totalRuns === 'number' ? parsed.totalRuns : 0,
-        selectedHeroId:
-          typeof parsed.selectedHeroId === 'string' ? parsed.selectedHeroId : 'knight'
+        selectedHeroId: selected
       };
     } catch {
       return defaultSave();
@@ -74,6 +83,20 @@ export class SaveManager {
     } catch {
       // Ignore storage quota / sandbox restrictions
     }
+  }
+
+  public isHeroUnlocked(heroId: string, unlockCost: number): boolean {
+    return unlockCost <= 0 || this.data.unlockedHeroes.includes(heroId);
+  }
+
+  public unlockHero(heroId: string, unlockCost: number): boolean {
+    if (this.isHeroUnlocked(heroId, unlockCost)) return true;
+    if (this.data.gems < unlockCost) return false;
+    this.data.gems -= unlockCost;
+    this.data.unlockedHeroes.push(heroId);
+    this.data.selectedHeroId = heroId;
+    this.save();
+    return true;
   }
 
   public getLevel(id: UpgradeConfig['id']): number {

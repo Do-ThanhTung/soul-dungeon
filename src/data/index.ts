@@ -56,15 +56,19 @@ export function getRandomBuffChoices(count = 3, excludeIds: string[] = []): Buff
 }
 
 export function getRandomWeapon(
-  epicBonus = 0,
-  excludeIds: string[] = []
+  rareBonus = 0,
+  excludeIds: string[] = [],
+  rng: () => number = Math.random
 ): WeaponConfig {
-  const roll = Math.random();
-  const epicChance = Math.min(0.45, 0.14 + epicBonus);
-  const rareChance = Math.min(0.85, epicChance + 0.38);
+  const roll = rng();
+  const legendaryChance = Math.min(0.24, 0.06 + rareBonus * 0.45);
+  const epicChance = Math.min(0.55, legendaryChance + 0.16 + rareBonus * 0.55);
+  const rareChance = Math.min(0.88, epicChance + 0.34);
 
   let targetRarity: Rarity = 'common';
-  if (roll < epicChance) {
+  if (roll < legendaryChance) {
+    targetRarity = 'legendary';
+  } else if (roll < epicChance) {
     targetRarity = 'epic';
   } else if (roll < rareChance) {
     targetRarity = 'rare';
@@ -79,7 +83,7 @@ export function getRandomWeapon(
   if (pool.length === 0) {
     pool = WEAPONS;
   }
-  return pool[Math.floor(Math.random() * pool.length)];
+  return pool[Math.floor(rng() * pool.length)];
 }
 
 export function getSpawnableEnemies(floor: number): EnemyConfig[] {
@@ -88,11 +92,26 @@ export function getSpawnableEnemies(floor: number): EnemyConfig[] {
 
 export function getRarityColor(rarity: Rarity): string {
   switch (rarity) {
+    case 'legendary':
+      return '#ff9f1c';
     case 'epic':
       return '#c77dff';
     case 'rare':
       return '#4cc9f0';
     default:
       return '#f4f1de';
+  }
+}
+
+export function getRarityLabelVi(rarity: Rarity): string {
+  switch (rarity) {
+    case 'legendary':
+      return 'HUYỀN THOẠI';
+    case 'epic':
+      return 'SỬ THI';
+    case 'rare':
+      return 'HIẾM';
+    default:
+      return 'THƯỜNG';
   }
 }

@@ -11,7 +11,7 @@ export interface Rect {
 }
 
 export type WeaponCategory = 'gun' | 'melee' | 'bow' | 'staff' | 'special';
-export type Rarity = 'common' | 'rare' | 'epic';
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type EnemyBehavior =
   | 'chaser'
   | 'ranged'
@@ -50,6 +50,7 @@ export interface CharacterConfig {
   id: string;
   name: string;
   title: string;
+  unlockCost: number;
   maxHp: number;
   maxArmor: number;
   armorRegenDelay: number;
@@ -87,12 +88,16 @@ export interface WeaponConfig {
   pierce?: number;
   homing?: number;
   bounces?: number;
+  freezeDuration?: number;
+  chainLightning?: number;
+  chainRange?: number;
 }
 
 export interface EnemyConfig {
   id: string;
   name: string;
   behavior: EnemyBehavior;
+  flying?: boolean;
   maxHp: number;
   speed: number;
   chargeSpeed?: number;
@@ -147,6 +152,7 @@ export interface BuffConfig {
     | 'damage'
     | 'speed'
     | 'max_energy'
+    | 'energy_regen'
     | 'armor_regen'
     | 'vampiric'
     | 'potions';

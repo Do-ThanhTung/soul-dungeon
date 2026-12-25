@@ -1,5 +1,6 @@
 import type { AssetManager } from '../core/assets';
 import type { AudioManager } from '../core/audio';
+import { generateRandomSeed, hashSeedString } from '../core/random';
 import type { SaveManager } from '../core/save';
 import type { Scene } from '../core/types';
 import { CHARACTERS, getWeaponById } from '../data';
@@ -10,10 +11,11 @@ export class SelectScene implements Scene {
   private readonly assets: AssetManager;
   private readonly save: SaveManager;
   private readonly audio: AudioManager;
-  private readonly onStartRun: (heroId: string) => void;
+  private readonly onStartRun: (heroId: string, seed: number) => void;
   private readonly onBack: () => void;
 
   private selectedId = 'knight';
+  private seedText = String(generateRandomSeed());
   private bgTime = 0;
 
   constructor(
@@ -21,7 +23,7 @@ export class SelectScene implements Scene {
     assets: AssetManager,
     save: SaveManager,
     audio: AudioManager,
-    onStartRun: (heroId: string) => void,
+    onStartRun: (heroId: string, seed: number) => void,
     onBack: () => void
   ) {
     this.uiRoot = uiRoot;
@@ -33,7 +35,11 @@ export class SelectScene implements Scene {
   }
 
   public enter(): void {
-    this.selectedId = this.save.data.selectedHeroId || 'knight';
+    const saved = this.save.data.selectedHeroId || 'knight';
+    const found = CHARACTERS.find((c) => c.id === saved);
+    this.selectedId =
+      found && this.save.isHeroUnlocked(found.id, found.unlockCost) ? found.id : 'knight';
+    this.seedText = String(generateRandomSeed());
     this.renderUi();
   }
 
@@ -45,20 +51,28 @@ export class SelectScene implements Scene {
     const bonusHp = this.save.getBonus('max_hp');
     const bonusArmor = this.save.getBonus('max_armor');
     const bonusEnergy = this.save.getBonus('max_energy');
+    const gems = this.save.data.gems;
 
     const cardsHtml = CHARACTERS.map((hero) => {
-      const isSelected = hero.id === this.selectedId;
+      const unlocked = this.save.isHeroUnlocked(hero.id, hero.unlockCost);
+      const isSelected = unlocked && hero.id === this.selectedId;
+      const canAfford = !unlocked && gems >= hero.unlockCost;
       const startWpn = getWeaponById(hero.startingWeaponId);
+
       return `
-        <button
-          class="hero-card ${isSelected ? 'selected' : ''}"
-          data-hero-id="${hero.id}"
-          type="button"
+        <div
+          class="hero-card ${isSelected ? 'selected' : ''} ${unlocked ? '' : 'locked'}"
+          data-hero-card="${hero.id}"
+          role="button"
+          tabindex="0"
         >
           <div class="hero-card-top">
             <canvas class="hero-preview-canvas" data-sprite="${hero.spriteKey}" width="48" height="48"></canvas>
             <div class="hero-card-head">
-              <div class="hero-name">${hero.name}</div>
+              <div class="hero-name">
+                ${hero.name}
+                ${unlocked ? '' : '<span class="hero-lock-tag">KHÓA</span>'}
+              </div>
               <div class="hero-title">${hero.title}</div>
               <div class="hero-wpn">Khởi đầu: ${startWpn.name}</div>
             </div>
@@ -73,7 +87,12 @@ export class SelectScene implements Scene {
             <strong>[SPACE] ${hero.skill.name}</strong> (${hero.skill.cooldown}s | -${hero.skill.energyCost} ENG)<br />
             <span>${hero.skill.description}</span>
           </div>
-        </button>
+          ${
+            unlocked
+              ? `<div class="hero-unlock-state">${isSelected ? '✓ ĐANG CHỌN' : 'Bấm để chọn'}</div>`
+              : `<button class="pixel-btn upgrade-buy-btn ${canAfford ? 'primary' : 'disabled'}" data-unlock-hero="${hero.id}" type="button" ${canAfford ? '' : 'disabled'}>MỞ KHÓA (${hero.unlockCost} GEM)</button>`
+          }
+        </div>
       `;
     }).join('');
 
@@ -82,9 +101,14 @@ export class SelectScene implements Scene {
         <div class="hud-panel select-container">
           <div class="select-header">
             <h2>CHỌN NHÂN VẬT</h2>
-            <span style="color:#c77dff;font-size:12px;">GEM: ${this.save.data.gems}</span>
+            <span style="color:#c77dff;font-size:13px;font-weight:bold;">GEM: ${gems}</span>
           </div>
           <div class="hero-grid">${cardsHtml}</div>
+          <div class="seed-row">
+            <label for="dungeon-seed-input">SEED HẦM NGỤC:</label>
+            <input id="dungeon-seed-input" class="seed-input" type="text" value="${this.seedText}" maxlength="16" />
+            <button class="pixel-btn seed-roll-btn" id="btn-seed-roll" type="button">Đổi Seed</button>
+          </div>
           <div class="select-footer">
             <button class="pixel-btn" id="btn-select-back" type="button">Quay lại</button>
             <button class="pixel-btn primary" id="btn-select-start" type="button">VÀO HẦM NGỤC</button>
@@ -93,7 +117,6 @@ export class SelectScene implements Scene {
       </div>
     `;
 
-    // Paint crisp 3x integer-scaled hero pixel sprites into each preview canvas
     this.uiRoot.querySelectorAll<HTMLCanvasElement>('.hero-preview-canvas').forEach((cv) => {
       const spriteKey = cv.dataset.sprite ?? '';
       const sprite = this.assets.get(spriteKey);
@@ -105,16 +128,45 @@ export class SelectScene implements Scene {
       }
     });
 
-    this.uiRoot.querySelectorAll<HTMLButtonElement>('[data-hero-id]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = btn.dataset.heroId;
+    this.uiRoot.querySelectorAll<HTMLElement>('[data-hero-card]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const id = card.dataset.heroCard;
         if (!id) return;
+        const hero = CHARACTERS.find((c) => c.id === id);
+        if (!hero || !this.save.isHeroUnlocked(hero.id, hero.unlockCost)) return;
         this.selectedId = id;
         this.save.data.selectedHeroId = id;
         this.save.save();
         this.audio.play('ui_click');
         this.renderUi();
       });
+    });
+
+    this.uiRoot.querySelectorAll<HTMLButtonElement>('[data-unlock-hero]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.unlockHero;
+        if (!id) return;
+        const hero = CHARACTERS.find((c) => c.id === id);
+        if (!hero) return;
+        this.audio.unlock();
+        if (this.save.unlockHero(hero.id, hero.unlockCost)) {
+          this.selectedId = hero.id;
+          this.audio.play('buy');
+          this.renderUi();
+        }
+      });
+    });
+
+    const seedInput = this.uiRoot.querySelector('#dungeon-seed-input') as HTMLInputElement | null;
+    seedInput?.addEventListener('input', () => {
+      this.seedText = seedInput.value;
+    });
+
+    this.uiRoot.querySelector('#btn-seed-roll')?.addEventListener('click', () => {
+      this.audio.play('ui_click');
+      this.seedText = String(generateRandomSeed());
+      if (seedInput) seedInput.value = this.seedText;
     });
 
     this.uiRoot.querySelector('#btn-select-back')?.addEventListener('click', () => {
@@ -125,7 +177,9 @@ export class SelectScene implements Scene {
     this.uiRoot.querySelector('#btn-select-start')?.addEventListener('click', () => {
       this.audio.unlock();
       this.audio.play('skill');
-      this.onStartRun(this.selectedId);
+      const raw = (seedInput?.value ?? this.seedText).trim();
+      const seed = raw ? hashSeedString(raw) : generateRandomSeed();
+      this.onStartRun(this.selectedId, seed);
     });
   }
 

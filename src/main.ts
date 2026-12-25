@@ -4,6 +4,7 @@ import { AudioManager } from './core/audio';
 import { Camera } from './core/camera';
 import { GameLoop } from './core/gameLoop';
 import { InputManager } from './core/input';
+import { generateRandomSeed } from './core/random';
 import { SaveManager } from './core/save';
 import type { Scene } from './core/types';
 import { DungeonScene } from './scenes/dungeon';
@@ -78,8 +79,8 @@ selectScene = new SelectScene(
   assets,
   save,
   audio,
-  (heroId) => {
-    dungeonScene.setHero(heroId);
+  (heroId, seed) => {
+    dungeonScene.setRunConfig(heroId, seed);
     switchScene(dungeonScene);
   },
   () => switchScene(menuScene)
@@ -90,7 +91,7 @@ gameOverScene = new GameOverScene(
   save,
   audio,
   (heroId) => {
-    dungeonScene.setHero(heroId);
+    dungeonScene.setRunConfig(heroId, generateRandomSeed());
     switchScene(dungeonScene);
   },
   () => switchScene(menuScene)

@@ -1,3 +1,4 @@
+import { SeededRandom } from '../core/random';
 import type { Direction, DoorMask, RoomKind } from '../core/types';
 import type { Pickup } from '../entities/pickup';
 import {
@@ -33,6 +34,7 @@ export interface RoomNode {
 }
 
 export interface DungeonFloorMap {
+  seed: number;
   floor: number;
   grid: (RoomNode | null)[][];
   startCol: number;
@@ -49,22 +51,29 @@ const DIRS: Array<{ dir: Direction; opp: Direction; dc: number; dr: number }> = 
   { dir: 'w', opp: 'e', dc: -1, dr: 0 }
 ];
 
-export function generateDungeonFloor(floor: number): DungeonFloorMap {
+/**
+ * Generates a deterministic 5x5 dungeon floor from `seed` and `floor`:
+ * 4-6 normal/special rooms (Start, Combat, Shop, Chest) + 1 Boss room (5-7 rooms total).
+ */
+export function generateDungeonFloor(floor: number, seed: number): DungeonFloorMap {
+  const rng = new SeededRandom((seed ^ Math.imul(floor, 2654435761)) >>> 0);
+
   const grid: (RoomNode | null)[][] = Array.from({ length: GRID_SIZE }, () =>
     Array.from({ length: GRID_SIZE }, () => null)
   );
 
   const startCol = 2;
   const startRow = 2;
-  // ~9 rooms per 5x5 floor: 1 start + ~5 combat + 1 chest + 1 shop + 1 boss (1 boss every ~5 combat rooms)
-  const targetCount = 9;
+  // 4-6 normal/special rooms + 1 boss room = 5-7 rooms total (scales gently by floor)
+  const nonBossRooms = Math.min(6, 4 + Math.min(2, floor - 1) + (rng.next() < 0.5 ? 1 : 0));
+  const targetCount = Math.min(7, nonBossRooms + 1);
 
   const createNode = (col: number, row: number, kind: RoomKind): RoomNode => ({
     col,
     row,
     kind,
     doors: { n: false, s: false, e: false, w: false },
-    layoutVariant: Math.floor(Math.random() * 4),
+    layoutVariant: rng.int(0, 4),
     visited: false,
     revealed: false,
     cleared: kind === 'start' || kind === 'chest' || kind === 'shop' || kind === 'statue',
@@ -88,11 +97,11 @@ export function generateDungeonFloor(floor: number): DungeonFloorMap {
   while (nodes.length < targetCount && safety < 220) {
     safety++;
     const base =
-      Math.random() < 0.65
+      rng.next() < 0.65
         ? nodes[nodes.length - 1]
-        : nodes[Math.floor(Math.random() * nodes.length)];
+        : nodes[rng.int(0, nodes.length)];
 
-    const shuffled = [...DIRS].sort(() => Math.random() - 0.5);
+    const shuffled = rng.shuffle(DIRS);
     for (const d of shuffled) {
       const nc = base.col + d.dc;
       const nr = base.row + d.dr;
@@ -107,7 +116,7 @@ export function generateDungeonFloor(floor: number): DungeonFloorMap {
           adjCount++;
         }
       }
-      if (adjCount > 2 && Math.random() < 0.75) continue;
+      if (adjCount > 2 && rng.next() < 0.75) continue;
 
       const nextNode = createNode(nc, nr, 'combat');
       grid[nr][nc] = nextNode;
@@ -116,7 +125,7 @@ export function generateDungeonFloor(floor: number): DungeonFloorMap {
     }
   }
 
-  // Link doors
+  // Link adjacent rooms
   for (const node of nodes) {
     for (const d of DIRS) {
       const nc = node.col + d.dc;
@@ -156,7 +165,7 @@ export function generateDungeonFloor(floor: number): DungeonFloorMap {
   bossNode.cleared = false;
   bossNode.layoutVariant = 0;
 
-  // Assign special rooms: Shop room, Chest room (and Statue room if enough rooms)
+  // Assign Shop room mid-floor & Chest room (on 6-7 room floors)
   const specialsPool = nodes
     .filter((n) => n !== startNode && n !== bossNode)
     .sort((a, b) => {
@@ -171,11 +180,11 @@ export function generateDungeonFloor(floor: number): DungeonFloorMap {
     const shopNode = specialsPool.shift()!;
     shopNode.kind = 'shop';
     shopNode.cleared = true;
-    shopNode.layoutVariant = -1; // Open shop floor
-    shopNode.shopItems = createShopInventory(floor);
+    shopNode.layoutVariant = -1;
+    shopNode.shopItems = createShopInventory(floor, [], () => rng.next());
   }
 
-  if (specialsPool.length > 0) {
+  if (specialsPool.length > 2) {
     const chestNode = specialsPool.shift()!;
     chestNode.kind = 'chest';
     chestNode.cleared = true;
@@ -186,6 +195,7 @@ export function generateDungeonFloor(floor: number): DungeonFloorMap {
   revealNeighbors(grid, startCol, startRow);
 
   return {
+    seed,
     floor,
     grid,
     startCol,

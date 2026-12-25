@@ -48,6 +48,14 @@
     "value": 60
   },
   {
+    "id": "mana_flow",
+    "name": "Dòng Chảy Ma Lực",
+    "description": "Tự hồi +6 Energy/giây & hồi ngay 35 Energy",
+    "color": "#00f5d4",
+    "effect": "energy_regen",
+    "value": 6
+  },
+  {
     "id": "fast_shield",
     "name": "Tái Tạo Giáp Nhanh",
     "description": "Giáp bắt đầu hồi sớm hơn & nhanh hơn 35%",

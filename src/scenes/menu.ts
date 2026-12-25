@@ -82,7 +82,7 @@ export class MenuScene implements Scene {
                   <button class="pixel-btn" id="btn-menu-upgrades" type="button">NÂNG CẤP VĨNH VIỄN (${s.gems} GEM)</button>
                   <button class="pixel-btn" id="btn-menu-mute" type="button">ÂM THANH: ${this.audio.isMuted() ? 'TẮT' : 'BẬT'}</button>
                 </div>
-                <p class="menu-foot">6 Nhân vật · 26 Vũ khí · 9 Loại quái · 3 Biome Boss · Lưới phòng 5x5</p>
+                <p class="menu-foot">6 Nhân vật · 28 Vũ khí (4 độ hiếm) · 10 Quái · 3 Boss (3 Phase) · Seeded 5x5</p>
               `
           }
         </div>

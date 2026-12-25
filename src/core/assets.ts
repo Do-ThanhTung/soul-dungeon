@@ -540,6 +540,28 @@ function createProceduralSprites(): Record<string, HTMLCanvasElement> {
     { o: '#15121d', g: '#588157', d: '#344e41', r: '#ff595e', k: '#15121d', w: '#f4f1de', a: '#7f5539', y: '#ffd166' }
   );
 
+  sprites.enemy_void_bat = createPixelCanvas(
+    [
+      '................',
+      '................',
+      '.oo..........oo.',
+      'oppo..oooo..oppo',
+      'opppooppppoopppo',
+      'oppppoppppoppppo',
+      '.opppprpprppppo.',
+      '..ooppppppppoo..',
+      '....oppppppo....',
+      '.....opwwpo.....',
+      '......oooo......',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................'
+    ],
+    { o: '#15121d', p: '#5a189a', r: '#ff4d6d', w: '#f4f1de' }
+  );
+
   // === WEAPONS (Archetypes + Rarity tints) ===
   const pistolGrid = [
     '................',

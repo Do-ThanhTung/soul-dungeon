@@ -38,7 +38,8 @@ export class ArenaRoom {
   public locked = false;
   public cleared = true;
 
-  private baseSolids: Rect[] = [];
+  private wallSolids: Rect[] = [];
+  private pillarSolids: Rect[] = [];
   private doorZones: DoorZone[] = [];
 
   constructor(doors: DoorMask, layoutVariant = 0, cols = 19, rows = 13) {
@@ -84,7 +85,7 @@ export class ArenaRoom {
           });
         } else if (isBorder) {
           row.push(r === 0 ? TileType.Wall : TileType.WallTop);
-          this.baseSolids.push({
+          this.wallSolids.push({
             x: c * TILE_SIZE,
             y: r * TILE_SIZE,
             w: TILE_SIZE,
@@ -92,7 +93,7 @@ export class ArenaRoom {
           });
         } else if (pillars.has(`${c},${r}`)) {
           row.push(TileType.Pillar);
-          this.baseSolids.push({
+          this.pillarSolids.push({
             x: c * TILE_SIZE + 1,
             y: r * TILE_SIZE + 1,
             w: TILE_SIZE - 2,
@@ -141,15 +142,19 @@ export class ArenaRoom {
       { x: this.width / 2 + TILE_SIZE * 2.5, y: this.height / 2 + TILE_SIZE }
     ];
 
-    // Keep spawns safely away from where the player just walked in
     return candidates
       .filter((pt) => Math.hypot(pt.x - avoidX, pt.y - avoidY) > 64)
       .sort(() => Math.random() - 0.5);
   }
 
-  public resolveCircleCollision(pos: Vec2, radius: number): void {
-    for (let i = 0; i < this.baseSolids.length; i++) {
-      resolveCircleRect(pos, radius, this.baseSolids[i]);
+  public resolveCircleCollision(pos: Vec2, radius: number, ignorePillars = false): void {
+    for (let i = 0; i < this.wallSolids.length; i++) {
+      resolveCircleRect(pos, radius, this.wallSolids[i]);
+    }
+    if (!ignorePillars) {
+      for (let i = 0; i < this.pillarSolids.length; i++) {
+        resolveCircleRect(pos, radius, this.pillarSolids[i]);
+      }
     }
     if (this.locked) {
       for (let i = 0; i < this.doorZones.length; i++) {
@@ -167,8 +172,13 @@ export class ArenaRoom {
     if (x < 0 || x > this.width || y < 0 || y > this.height) {
       return true;
     }
-    for (let i = 0; i < this.baseSolids.length; i++) {
-      if (circleIntersectsRect(x, y, radius, this.baseSolids[i])) {
+    for (let i = 0; i < this.wallSolids.length; i++) {
+      if (circleIntersectsRect(x, y, radius, this.wallSolids[i])) {
+        return true;
+      }
+    }
+    for (let i = 0; i < this.pillarSolids.length; i++) {
+      if (circleIntersectsRect(x, y, radius, this.pillarSolids[i])) {
         return true;
       }
     }

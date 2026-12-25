@@ -32,6 +32,7 @@ export class Enemy {
   public contactTimer = 0;
   public hurtFlashTimer = 0;
   public telegraphTimer = 0;
+  public freezeTimer = 0;
 
   // Charger & Sniper state
   private chargeState: 'idle' | 'windup' | 'charging' = 'idle';
@@ -77,6 +78,11 @@ export class Enemy {
     return this.spawnTimer <= 0 && this.isAlive;
   }
 
+  public applyFreeze(duration: number): void {
+    if (duration <= 0) return;
+    this.freezeTimer = Math.max(this.freezeTimer, duration);
+  }
+
   public takeDamage(damage: number, knockX: number, knockY: number): boolean {
     if (!this.isActive) return false;
     this.hp -= damage;
@@ -94,14 +100,17 @@ export class Enemy {
     bullets: BulletPool,
     callbacks: EnemyUpdateCallbacks
   ): void {
-    this.animTime += dt * 8;
+    this.animTime += dt * (this.config.flying ? 14 : 8);
     this.hurtFlashTimer = Math.max(0, this.hurtFlashTimer - dt);
     this.contactTimer = Math.max(0, this.contactTimer - dt);
+    this.freezeTimer = Math.max(0, this.freezeTimer - dt);
 
     if (this.spawnTimer > 0) {
       this.spawnTimer = Math.max(0, this.spawnTimer - dt);
       return;
     }
+
+    const effDt = this.freezeTimer > 0 ? dt * 0.35 : dt;
 
     const dx = playerX - this.x;
     const dy = playerY - this.y;
@@ -328,8 +337,9 @@ export class Enemy {
       }
     }
 
-    this.x += (moveX + this.knockVx) * dt;
-    this.y += (moveY + this.knockVy) * dt;
+    this.x += (moveX * (this.freezeTimer > 0 ? 0.35 : 1) + this.knockVx) * dt;
+    this.y += (moveY * (this.freezeTimer > 0 ? 0.35 : 1) + this.knockVy) * dt;
+    void effDt;
 
     const decay = Math.exp(-10 * dt);
     this.knockVx *= decay;
@@ -413,7 +423,9 @@ export class Enemy {
       ctx.stroke();
     }
 
-    const bob = Math.round(Math.abs(Math.sin(this.animTime)) * 1.2);
+    const bob = this.config.flying
+      ? Math.round(3 + Math.sin(this.animTime) * 2.5)
+      : Math.round(Math.abs(Math.sin(this.animTime)) * 1.2);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
     ctx.fillRect(px - 5, py + 5, 10, 3);
 
@@ -428,6 +440,11 @@ export class Enemy {
     } else {
       ctx.fillStyle = '#ff4d6d';
       ctx.fillRect(-6, -6, 12, 12);
+    }
+
+    if (this.freezeTimer > 0) {
+      ctx.fillStyle = 'rgba(144, 224, 239, 0.45)';
+      ctx.fillRect(-6, -7, 12, 14);
     }
 
     if (this.hurtFlashTimer > 0 || (this.chargeState === 'windup' && Math.floor(this.chargeTimer * 24) % 2 === 0)) {

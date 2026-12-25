@@ -785,3 +785,57 @@ body {
   font-size: 14px;
   color: #ffffff;
 }
+
+.hero-card.locked {
+  opacity: 0.78;
+  border-color: #3a334e;
+}
+
+.hero-lock-tag {
+  font-size: 10px;
+  padding: 1px 5px;
+  margin-left: 6px;
+  background: #3a1f32;
+  border: 1px solid #ef476f;
+  color: #ff8fa3;
+}
+
+.hero-unlock-state {
+  font-size: 11px;
+  font-weight: bold;
+  color: #80ed99;
+  text-align: center;
+  padding-top: 2px;
+}
+
+.seed-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  background: #14111f;
+  border: 2px solid #3c3552;
+  font-size: 12px;
+  color: #d8d2e8;
+}
+
+.seed-input {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: bold;
+  color: #ffd166;
+  background: #1f1a2e;
+  border: 2px solid #6c6486;
+  padding: 6px 10px;
+  width: 148px;
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.seed-roll-btn {
+  padding: 6px 12px;
+  font-size: 12px;
+}

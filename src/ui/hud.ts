@@ -1,5 +1,5 @@
 import type { BuffConfig } from '../core/types';
-import { getRarityColor } from '../data';
+import { getRarityColor, getRarityLabelVi } from '../data';
 import type { Boss } from '../entities/boss';
 import type { Player } from '../entities/player';
 import type { DungeonFloorMap } from '../scenes/dungeonMap';
@@ -8,6 +8,7 @@ import { MinimapRenderer } from './minimap';
 export interface HudState {
   player: Player;
   boss: Boss | null;
+  seed: number;
   floor: number;
   biomeName: string;
   roomLabel: string;
@@ -86,6 +87,11 @@ export class Hud {
 
   public setVisible(visible: boolean): void {
     this.root.style.display = visible ? 'block' : 'none';
+    if (!visible) {
+      this.pauseOverlay.classList.remove('visible');
+      this.deathOverlay.classList.remove('visible');
+      this.buffOverlay.classList.remove('visible');
+    }
   }
 
   private mount(): void {
@@ -219,7 +225,7 @@ export class Hud {
   }
 
   private renderWeaponSlots(player: Player): void {
-    const sig = `${player.activeWeaponIndex}|${player.weapons.map((w) => w.id).join(',')}`;
+    const sig = `${player.activeWeaponIndex}|${player.damageBonus}|${player.weapons.map((w) => w.id).join(',')}`;
     if (sig === this.lastWeaponSignature) return;
     this.lastWeaponSignature = sig;
 
@@ -231,9 +237,16 @@ export class Hud {
       slot.className = `hud-panel hud-weapon-slot ${i === player.activeWeaponIndex ? 'active' : ''}`;
       if (w) {
         const rarityColor = getRarityColor(w.rarity);
+        const fx: string[] = [];
+        if (w.bounces) fx.push('Nảy');
+        if (w.pierce) fx.push('Xuyên');
+        if (w.explosiveRadius) fx.push('Nổ');
+        if (w.freezeDuration) fx.push('Băng');
+        if (w.chainLightning) fx.push('Điện');
+        const fxStr = fx.length > 0 ? ` · ${fx.join('/')}` : '';
         slot.innerHTML = `
           <div class="hud-weapon-name" style="color:${rarityColor}">[${i === 0 ? 'I' : 'II'}] ${w.name}</div>
-          <div class="hud-weapon-meta">${w.category.toUpperCase()} | DMG ${w.damage + player.damageBonus} | ENG ${w.energyCost}</div>
+          <div class="hud-weapon-meta">${getRarityLabelVi(w.rarity)} | DMG ${w.damage + player.damageBonus} | ENG ${w.energyCost}${fxStr}</div>
         `;
         slot.addEventListener('click', () => this.onSelectWeapon(i));
       } else {
@@ -306,20 +319,25 @@ export class Hud {
 
     this.currencyText.innerHTML = `<span style="color:#ffd166">COIN ${p.coins}</span> · <span style="color:#c77dff">GEM ${p.gems}</span> · <span style="color:#ef476f">[1]HP:${p.hpPotions}</span> <span style="color:#4cc9f0">[2]EN:${p.energyPotions}</span>`;
 
-    // Boss bar
+    // Boss bar (3 Phases!)
     const boss = state.boss;
     const showBoss = Boolean(boss && boss.isAlive);
     this.bossBar.classList.toggle('visible', showBoss);
     if (boss && boss.isAlive) {
       this.bossName.textContent = `${boss.config.name} · ${boss.config.biome}`;
-      this.bossPhase.textContent = boss.phase === 2 ? 'PHASE 2 (CUỒNG NỘ)' : 'PHASE 1';
+      this.bossPhase.textContent =
+        boss.phase === 3
+          ? 'PHASE 3 (TUYỆT DIỆT)'
+          : boss.phase === 2
+            ? 'PHASE 2 (CUỒNG NỘ)'
+            : 'PHASE 1';
       this.bossFill.style.width = `${(boss.hp / Math.max(1, boss.maxHp)) * 100}%`;
       this.bossHpText.textContent = `${boss.hp} / ${boss.maxHp}`;
     }
 
     this.roomBadge.textContent = `TẦNG ${state.floor} · ${state.roomLabel}`;
     this.roomBadge.style.color = state.roomCleared ? '#80ed99' : '#ffd166';
-    this.roomSub.textContent = `${state.biomeName} | Quái: ${state.enemiesAlive} | ${state.fps} FPS`;
+    this.roomSub.textContent = `SEED #${state.seed} | Quái: ${state.enemiesAlive} | ${state.fps} FPS`;
     this.minimap.render(state.map, state.currentCol, state.currentRow);
 
     this.renderWeaponSlots(p);

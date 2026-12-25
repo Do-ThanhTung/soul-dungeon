@@ -184,5 +184,26 @@
     "energyDrop": 14,
     "knockbackResist": 0.4,
     "minFloor": 1
+  },
+  {
+    "id": "void_bat",
+    "name": "Phantom Bat",
+    "behavior": "chaser",
+    "flying": true,
+    "maxHp": 11,
+    "speed": 74,
+    "radius": 5,
+    "contactDamage": 2,
+    "attackDamage": 2,
+    "attackCooldown": 0.85,
+    "attackRange": 16,
+    "preferredDistance": 0,
+    "bulletSpeed": 0,
+    "bulletColor": "#c77dff",
+    "spriteKey": "enemy_void_bat",
+    "coinDrop": 3,
+    "energyDrop": 9,
+    "knockbackResist": 0.0,
+    "minFloor": 1
   }
 ]

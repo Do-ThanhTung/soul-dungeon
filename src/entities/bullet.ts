@@ -29,6 +29,9 @@ export interface Bullet {
   bouncesLeft: number;
   homing: number;
   explosiveRadius: number;
+  freezeDuration: number;
+  chainLightning: number;
+  chainRange: number;
   hitIds: Set<number>;
 }
 
@@ -47,6 +50,9 @@ export interface BulletSpawnParams {
   bounces?: number;
   homing?: number;
   explosiveRadius?: number;
+  freezeDuration?: number;
+  chainLightning?: number;
+  chainRange?: number;
 }
 
 export class BulletPool {
@@ -74,6 +80,9 @@ export class BulletPool {
       bouncesLeft: 0,
       homing: 0,
       explosiveRadius: 0,
+      freezeDuration: 0,
+      chainLightning: 0,
+      chainRange: 0,
       hitIds: new Set<number>()
     }));
   }
@@ -101,6 +110,9 @@ export class BulletPool {
         b.bouncesLeft = params.bounces ?? 0;
         b.homing = params.homing ?? 0;
         b.explosiveRadius = params.explosiveRadius ?? 0;
+        b.freezeDuration = params.freezeDuration ?? 0;
+        b.chainLightning = params.chainLightning ?? 0;
+        b.chainRange = params.chainRange ?? 60;
         b.hitIds.clear();
         return b;
       }
