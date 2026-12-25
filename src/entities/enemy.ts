@@ -1,0 +1,454 @@
+import type { AssetManager } from '../core/assets';
+import { normalize } from '../core/collision';
+import type { EnemyConfig } from '../core/types';
+import type { BulletPool } from './bullet';
+
+let nextEnemyId = 1;
+
+export interface EnemyUpdateCallbacks {
+  onSummon: (enemyId: string, x: number, y: number) => void;
+  onExplode: (x: number, y: number, radius: number, damage: number) => void;
+}
+
+export class Enemy {
+  public readonly id: number;
+  public readonly config: EnemyConfig;
+
+  public x: number;
+  public y: number;
+  public knockVx = 0;
+  public knockVy = 0;
+  public radius: number;
+
+  public hp: number;
+  public maxHp: number;
+  public scaledSpeed: number;
+  public scaledDamage: number;
+  public scaledContactDamage: number;
+  public facingLeft = false;
+
+  public spawnTimer = 0.6;
+  public attackTimer: number;
+  public contactTimer = 0;
+  public hurtFlashTimer = 0;
+  public telegraphTimer = 0;
+
+  // Charger & Sniper state
+  private chargeState: 'idle' | 'windup' | 'charging' = 'idle';
+  private chargeTimer = 0;
+  private chargeDirX = 0;
+  private chargeDirY = 0;
+  private sniperAimAngle = 0;
+  private radialPhase = 0;
+  private summonCount = 0;
+
+  private strafeDir: number;
+  private strafeSwitchTimer: number;
+  private animTime = Math.random() * 10;
+
+  constructor(config: EnemyConfig, x: number, y: number, floor = 1) {
+    this.id = nextEnemyId++;
+    this.config = config;
+    this.x = x;
+    this.y = y;
+    this.radius = config.radius;
+
+    // Floor scaling: HP +25%/floor, damage +1 every 2 floors, speed +4%/floor
+    const hpScale = 1 + (floor - 1) * 0.25;
+    const dmgBonus = Math.floor((floor - 1) / 2);
+    const speedScale = 1 + Math.min(0.35, (floor - 1) * 0.04);
+
+    this.maxHp = Math.round(config.maxHp * hpScale);
+    this.hp = this.maxHp;
+    this.scaledSpeed = config.speed * speedScale;
+    this.scaledDamage = config.attackDamage + dmgBonus;
+    this.scaledContactDamage = config.contactDamage + dmgBonus;
+
+    this.attackTimer = 0.55 + Math.random() * config.attackCooldown * 0.55;
+    this.strafeDir = Math.random() < 0.5 ? -1 : 1;
+    this.strafeSwitchTimer = 1.2 + Math.random() * 1.4;
+  }
+
+  public get isAlive(): boolean {
+    return this.hp > 0;
+  }
+
+  public get isActive(): boolean {
+    return this.spawnTimer <= 0 && this.isAlive;
+  }
+
+  public takeDamage(damage: number, knockX: number, knockY: number): boolean {
+    if (!this.isActive) return false;
+    this.hp -= damage;
+    this.hurtFlashTimer = 0.12;
+    const resist = 1 - this.config.knockbackResist;
+    this.knockVx += knockX * resist;
+    this.knockVy += knockY * resist;
+    return this.hp <= 0;
+  }
+
+  public update(
+    dt: number,
+    playerX: number,
+    playerY: number,
+    bullets: BulletPool,
+    callbacks: EnemyUpdateCallbacks
+  ): void {
+    this.animTime += dt * 8;
+    this.hurtFlashTimer = Math.max(0, this.hurtFlashTimer - dt);
+    this.contactTimer = Math.max(0, this.contactTimer - dt);
+
+    if (this.spawnTimer > 0) {
+      this.spawnTimer = Math.max(0, this.spawnTimer - dt);
+      return;
+    }
+
+    const dx = playerX - this.x;
+    const dy = playerY - this.y;
+    const dist = Math.hypot(dx, dy);
+    const dir = normalize(dx, dy);
+    this.facingLeft = dx < 0;
+
+    let moveX = 0;
+    let moveY = 0;
+
+    switch (this.config.behavior) {
+      case 'chaser': {
+        moveX = dir.x * this.scaledSpeed;
+        moveY = dir.y * this.scaledSpeed;
+        break;
+      }
+
+      case 'exploder': {
+        moveX = dir.x * this.scaledSpeed;
+        moveY = dir.y * this.scaledSpeed;
+        if (dist <= this.config.attackRange) {
+          this.telegraphTimer += dt;
+          if (this.telegraphTimer >= 0.35) {
+            this.hp = 0;
+            callbacks.onExplode(
+              this.x,
+              this.y,
+              this.config.explodeRadius ?? 36,
+              this.scaledDamage
+            );
+            return;
+          }
+        } else {
+          this.telegraphTimer = Math.max(0, this.telegraphTimer - dt * 2);
+        }
+        break;
+      }
+
+      case 'charger': {
+        if (this.chargeState === 'idle') {
+          moveX = dir.x * this.scaledSpeed;
+          moveY = dir.y * this.scaledSpeed;
+          this.attackTimer -= dt;
+          if (this.attackTimer <= 0 && dist <= this.config.attackRange) {
+            this.chargeState = 'windup';
+            this.chargeTimer = 0.45;
+            this.chargeDirX = dir.x;
+            this.chargeDirY = dir.y;
+            this.telegraphTimer = 0.45;
+          }
+        } else if (this.chargeState === 'windup') {
+          this.chargeTimer -= dt;
+          this.telegraphTimer = Math.max(0, this.chargeTimer);
+          if (this.chargeTimer <= 0) {
+            this.chargeState = 'charging';
+            this.chargeTimer = 0.48;
+          }
+        } else if (this.chargeState === 'charging') {
+          const spd = this.config.chargeSpeed ?? this.scaledSpeed * 3.2;
+          moveX = this.chargeDirX * spd;
+          moveY = this.chargeDirY * spd;
+          this.chargeTimer -= dt;
+          if (this.chargeTimer <= 0) {
+            this.chargeState = 'idle';
+            this.attackTimer = this.config.attackCooldown;
+          }
+        }
+        break;
+      }
+
+      case 'ranged':
+      case 'spread': {
+        const strafe = this.computeRangedMovement(dt, dist, dir);
+        moveX = strafe.x;
+        moveY = strafe.y;
+        this.attackTimer -= dt;
+        this.telegraphTimer =
+          this.attackTimer <= 0.25 && this.attackTimer > 0 && dist <= this.config.attackRange
+            ? this.attackTimer
+            : 0;
+
+        if (this.attackTimer <= 0 && dist <= this.config.attackRange) {
+          this.attackTimer = this.config.attackCooldown * (0.88 + Math.random() * 0.24);
+          this.telegraphTimer = 0;
+          const baseAngle = Math.atan2(dy, dx);
+          if (this.config.behavior === 'spread') {
+            const count = this.config.spreadCount ?? 5;
+            const spreadRad = 0.65;
+            for (let i = 0; i < count; i++) {
+              const offset = ((i / (count - 1)) - 0.5) * spreadRad;
+              bullets.spawn({
+                x: this.x + Math.cos(baseAngle) * 7,
+                y: this.y + Math.sin(baseAngle) * 7,
+                angle: baseAngle + offset,
+                speed: this.config.bulletSpeed,
+                radius: 2.8,
+                damage: this.scaledDamage,
+                knockback: 40,
+                life: 1.6,
+                color: this.config.bulletColor,
+                owner: 'enemy'
+              });
+            }
+          } else {
+            bullets.spawn({
+              x: this.x + Math.cos(baseAngle) * 7,
+              y: this.y + Math.sin(baseAngle) * 7,
+              angle: baseAngle + (Math.random() - 0.5) * 0.08,
+              speed: this.config.bulletSpeed,
+              radius: 3,
+              damage: this.scaledDamage,
+              knockback: 45,
+              life: 2.2,
+              color: this.config.bulletColor,
+              owner: 'enemy'
+            });
+          }
+        }
+        break;
+      }
+
+      case 'sniper': {
+        const strafe = this.computeRangedMovement(dt, dist, dir);
+        this.attackTimer -= dt;
+        if (this.attackTimer <= 0.65 && this.attackTimer > 0 && dist <= this.config.attackRange) {
+          // Stop moving while aiming laser sight
+          moveX = 0;
+          moveY = 0;
+          this.telegraphTimer = this.attackTimer;
+          if (this.attackTimer > 0.18) {
+            this.sniperAimAngle = Math.atan2(dy, dx);
+          }
+        } else {
+          moveX = strafe.x;
+          moveY = strafe.y;
+          this.telegraphTimer = 0;
+        }
+
+        if (this.attackTimer <= 0 && dist <= this.config.attackRange) {
+          this.attackTimer = this.config.attackCooldown;
+          this.telegraphTimer = 0;
+          bullets.spawn({
+            x: this.x + Math.cos(this.sniperAimAngle) * 8,
+            y: this.y + Math.sin(this.sniperAimAngle) * 8,
+            angle: this.sniperAimAngle,
+            speed: this.config.bulletSpeed,
+            radius: 3,
+            damage: this.scaledDamage,
+            knockback: 65,
+            life: 1.8,
+            color: this.config.bulletColor,
+            owner: 'enemy'
+          });
+        }
+        break;
+      }
+
+      case 'radial': {
+        moveX = dir.x * this.scaledSpeed * 0.4;
+        moveY = dir.y * this.scaledSpeed * 0.4;
+        this.attackTimer -= dt;
+        this.telegraphTimer = this.attackTimer <= 0.3 && this.attackTimer > 0 ? this.attackTimer : 0;
+        if (this.attackTimer <= 0) {
+          this.attackTimer = this.config.attackCooldown;
+          this.telegraphTimer = 0;
+          const count = this.config.radialCount ?? 8;
+          this.radialPhase += Math.PI / count;
+          for (let i = 0; i < count; i++) {
+            const angle = this.radialPhase + (i / count) * Math.PI * 2;
+            bullets.spawn({
+              x: this.x + Math.cos(angle) * 7,
+              y: this.y + Math.sin(angle) * 7,
+              angle,
+              speed: this.config.bulletSpeed,
+              radius: 3,
+              damage: this.scaledDamage,
+              knockback: 35,
+              life: 2.3,
+              color: this.config.bulletColor,
+              owner: 'enemy'
+            });
+          }
+        }
+        break;
+      }
+
+      case 'summoner': {
+        const strafe = this.computeRangedMovement(dt, dist, dir);
+        moveX = strafe.x;
+        moveY = strafe.y;
+        this.attackTimer -= dt;
+        this.telegraphTimer = this.attackTimer <= 0.4 && this.attackTimer > 0 ? this.attackTimer : 0;
+
+        if (this.attackTimer <= 0) {
+          this.attackTimer = this.config.attackCooldown;
+          this.telegraphTimer = 0;
+          const maxSum = this.config.maxSummons ?? 2;
+          if (this.config.summonEnemyId && this.summonCount < maxSum) {
+            this.summonCount++;
+            const angle = Math.random() * Math.PI * 2;
+            callbacks.onSummon(
+              this.config.summonEnemyId,
+              this.x + Math.cos(angle) * 16,
+              this.y + Math.sin(angle) * 16
+            );
+          } else {
+            // Shoot magic orb if summon cap reached
+            const angle = Math.atan2(dy, dx);
+            bullets.spawn({
+              x: this.x + Math.cos(angle) * 7,
+              y: this.y + Math.sin(angle) * 7,
+              angle,
+              speed: this.config.bulletSpeed || 110,
+              radius: 3,
+              damage: this.scaledDamage,
+              knockback: 40,
+              life: 2.0,
+              color: this.config.bulletColor,
+              owner: 'enemy'
+            });
+          }
+        }
+        break;
+      }
+    }
+
+    this.x += (moveX + this.knockVx) * dt;
+    this.y += (moveY + this.knockVy) * dt;
+
+    const decay = Math.exp(-10 * dt);
+    this.knockVx *= decay;
+    this.knockVy *= decay;
+  }
+
+  private computeRangedMovement(dt: number, dist: number, dir: { x: number; y: number }) {
+    this.strafeSwitchTimer -= dt;
+    if (this.strafeSwitchTimer <= 0) {
+      this.strafeDir *= -1;
+      this.strafeSwitchTimer = 1.4 + Math.random() * 1.5;
+    }
+    const pref = this.config.preferredDistance;
+    if (dist > pref + 18) {
+      return { x: dir.x * this.scaledSpeed, y: dir.y * this.scaledSpeed };
+    }
+    if (dist < pref - 16) {
+      return { x: -dir.x * this.scaledSpeed * 0.85, y: -dir.y * this.scaledSpeed * 0.85 };
+    }
+    return {
+      x: -dir.y * this.strafeDir * this.scaledSpeed * 0.65,
+      y: dir.x * this.strafeDir * this.scaledSpeed * 0.65
+    };
+  }
+
+  public render(ctx: CanvasRenderingContext2D, assets: AssetManager): void {
+    const px = Math.round(this.x);
+    const py = Math.round(this.y);
+
+    if (this.spawnTimer > 0) {
+      const progress = 1 - this.spawnTimer / 0.6;
+      const r = Math.max(2, Math.round((1 - progress) * 10 + 3));
+      ctx.strokeStyle = '#ff4d6d';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(px, py + 2, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255, 77, 109, 0.3)';
+      ctx.fillRect(px - 2, py - 2, 4, 4);
+      return;
+    }
+
+    // Sniper laser sight warning line
+    if (this.config.behavior === 'sniper' && this.telegraphTimer > 0) {
+      ctx.save();
+      ctx.strokeStyle = this.telegraphTimer < 0.2 ? '#ffffff' : 'rgba(255, 0, 110, 0.7)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(
+        px + Math.cos(this.sniperAimAngle) * 200,
+        py + Math.sin(this.sniperAimAngle) * 200
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Charger dash direction telegraph
+    if (this.config.behavior === 'charger' && this.chargeState === 'windup') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 159, 28, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px + this.chargeDirX * 52, py + this.chargeDirY * 52);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Exploder detonation radius warning
+    if (this.config.behavior === 'exploder' && this.telegraphTimer > 0) {
+      const r = this.config.explodeRadius ?? 36;
+      ctx.strokeStyle = '#ff6d00';
+      ctx.fillStyle = 'rgba(255, 109, 0, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    const bob = Math.round(Math.abs(Math.sin(this.animTime)) * 1.2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+    ctx.fillRect(px - 5, py + 5, 10, 3);
+
+    const sprite = assets.get(this.config.spriteKey);
+    ctx.save();
+    ctx.translate(px, py - bob);
+    if (this.facingLeft) {
+      ctx.scale(-1, 1);
+    }
+    if (sprite) {
+      ctx.drawImage(sprite, -8, -8, 16, 16);
+    } else {
+      ctx.fillStyle = '#ff4d6d';
+      ctx.fillRect(-6, -6, 12, 12);
+    }
+
+    if (this.hurtFlashTimer > 0 || (this.chargeState === 'windup' && Math.floor(this.chargeTimer * 24) % 2 === 0)) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.fillRect(-6, -7, 12, 14);
+    }
+    ctx.restore();
+
+    if (this.telegraphTimer > 0 && this.config.behavior !== 'sniper') {
+      ctx.fillStyle = '#ff4d6d';
+      ctx.fillRect(px - 1, py - 14, 2, 4);
+      ctx.fillRect(px - 1, py - 9, 2, 1);
+    }
+
+    if (this.hp < this.maxHp) {
+      const barW = 14;
+      const fillW = Math.max(1, Math.round((this.hp / this.maxHp) * barW));
+      ctx.fillStyle = '#14111c';
+      ctx.fillRect(px - 7, py - 12, barW + 2, 4);
+      ctx.fillStyle = '#ef476f';
+      ctx.fillRect(px - 6, py - 11, fillW, 2);
+    }
+  }
+}

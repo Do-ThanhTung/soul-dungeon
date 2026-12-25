@@ -1,0 +1,9 @@
+{
+  "appId": "com.dothanhtung.souldungeon",
+  "appName": "SoulDungeon",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0d0c14"
+  }
+}

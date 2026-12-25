@@ -1,0 +1,9 @@
+node_modules/
+dist/
+ios/
+packaging/electron/node_modules/
+packaging/electron/web/
+packaging/electron/out/
+*.exe
+*.ipa
+.DS_Store

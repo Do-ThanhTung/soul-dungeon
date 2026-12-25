@@ -1,0 +1,52 @@
+[
+  {
+    "id": "max_hp",
+    "name": "Thể Lực Bền Bỉ",
+    "description": "+1 HP tối đa mỗi cấp",
+    "maxLevel": 5,
+    "baseCost": 15,
+    "costStep": 15,
+    "valuePerLevel": 1,
+    "color": "#ef476f"
+  },
+  {
+    "id": "max_armor",
+    "name": "Giáp Hầm Ngục",
+    "description": "+1 Giáp tối đa mỗi cấp",
+    "maxLevel": 5,
+    "baseCost": 15,
+    "costStep": 15,
+    "valuePerLevel": 1,
+    "color": "#9aa5b8"
+  },
+  {
+    "id": "max_energy",
+    "name": "Bể Năng Lượng",
+    "description": "+25 Energy tối đa mỗi cấp",
+    "maxLevel": 5,
+    "baseCost": 12,
+    "costStep": 12,
+    "valuePerLevel": 25,
+    "color": "#4cc9f0"
+  },
+  {
+    "id": "chest_luck",
+    "name": "Kho Báu Hiếm",
+    "description": "+7% tỉ lệ rương rơi vũ khí Rare/Epic",
+    "maxLevel": 5,
+    "baseCost": 20,
+    "costStep": 20,
+    "valuePerLevel": 0.07,
+    "color": "#c77dff"
+  },
+  {
+    "id": "start_coins",
+    "name": "Túi Vàng Khởi Đầu",
+    "description": "+10 Coin khi bắt đầu mỗi lượt",
+    "maxLevel": 4,
+    "baseCost": 15,
+    "costStep": 15,
+    "valuePerLevel": 10,
+    "color": "#ffd166"
+  }
+]

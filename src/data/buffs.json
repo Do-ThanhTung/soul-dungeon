@@ -1,0 +1,74 @@
+[
+  {
+    "id": "vitality",
+    "name": "Trái Tim Sắt",
+    "description": "+2 Máu tối đa & hồi ngay 2 HP",
+    "color": "#ef476f",
+    "effect": "max_hp",
+    "value": 2
+  },
+  {
+    "id": "iron_plating",
+    "name": "Giáp Cường Hóa",
+    "description": "+2 Giáp tối đa & hồi đầy giáp",
+    "color": "#9aa5b8",
+    "effect": "max_armor",
+    "value": 2
+  },
+  {
+    "id": "rapid_trigger",
+    "name": "Cò Súng Siêu Tốc",
+    "description": "+20% tốc độ bắn và chém",
+    "color": "#ffd166",
+    "effect": "fire_rate",
+    "value": 0.2
+  },
+  {
+    "id": "heavy_rounds",
+    "name": "Đạn Xuyên Phá",
+    "description": "+2 sát thương cho mọi vũ khí",
+    "color": "#ff6d00",
+    "effect": "damage",
+    "value": 2
+  },
+  {
+    "id": "swift_boots",
+    "name": "Giày Gió",
+    "description": "+15% tốc độ di chuyển",
+    "color": "#80ed99",
+    "effect": "speed",
+    "value": 0.15
+  },
+  {
+    "id": "arcane_core",
+    "name": "Lõi Năng Lượng",
+    "description": "+60 Energy tối đa & hồi 80 Energy",
+    "color": "#4cc9f0",
+    "effect": "max_energy",
+    "value": 60
+  },
+  {
+    "id": "fast_shield",
+    "name": "Tái Tạo Giáp Nhanh",
+    "description": "Giáp bắt đầu hồi sớm hơn & nhanh hơn 35%",
+    "color": "#a2d2ff",
+    "effect": "armor_regen",
+    "value": 0.35
+  },
+  {
+    "id": "vampiric_soul",
+    "name": "Hút Hồn",
+    "description": "Mỗi 8 quái bị diệt hồi +1 HP",
+    "color": "#c77dff",
+    "effect": "vampiric",
+    "value": 1
+  },
+  {
+    "id": "alchemist_pouch",
+    "name": "Túi Dược Sư",
+    "description": "Nhận ngay +2 bình HP & +2 bình Energy",
+    "color": "#52b788",
+    "effect": "potions",
+    "value": 2
+  }
+]

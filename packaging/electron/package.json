@@ -1,0 +1,37 @@
+{
+  "name": "soul-dungeon-desktop",
+  "version": "1.0.0",
+  "description": "Soul Dungeon — Windows Portable Desktop Wrapper",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "build:exe": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^34.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.dothanhtung.souldungeon",
+    "productName": "SoulDungeon",
+    "directories": {
+      "output": "out"
+    },
+    "files": [
+      "main.cjs",
+      "web/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "SoulDungeon-Windows.exe"
+    },
+    "portable": {
+      "artifactName": "SoulDungeon-Windows.exe"
+    }
+  }
+}

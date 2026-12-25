@@ -1,0 +1,140 @@
+name: Build Windows (.exe) & iOS (.ipa)
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-exe:
+    name: Build Windows Portable (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install & build web app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Copy built web dist into Electron wrapper
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path packaging/electron/web
+          Copy-Item -Recurse -Force dist/* packaging/electron/web/
+
+      - name: Build single portable SoulDungeon-Windows.exe
+        working-directory: packaging/electron
+        run: |
+          npm install
+          npm run build:exe
+
+      - name: Upload Windows .exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoulDungeon-Windows-exe
+          path: packaging/electron/out/SoulDungeon-Windows.exe
+          if-no-files-found: error
+
+  build-ios-ipa:
+    name: Build iOS Unsigned (.ipa)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install & build web app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Add Capacitor iOS project & sync web assets
+        run: |
+          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Configure fullscreen gameplay in Info.plist
+        run: |
+          PLIST="ios/App/App/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :UIStatusBarHidden bool true" "$PLIST" || /usr/libexec/PlistBuddy -c "Set :UIStatusBarHidden true" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIViewControllerBasedStatusBarAppearance bool false" "$PLIST" || /usr/libexec/PlistBuddy -c "Set :UIViewControllerBasedStatusBarAppearance false" "$PLIST"
+
+      - name: Build unsigned iOS App with Xcode
+        run: |
+          if [ -d "ios/App/App.xcworkspace" ]; then
+            TARGET_ARGS="-workspace ios/App/App.xcworkspace"
+          else
+            TARGET_ARGS="-project ios/App/App.xcodeproj"
+          fi
+          xcodebuild \
+            $TARGET_ARGS \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package SoulDungeon-iOS.ipa
+        run: |
+          mkdir -p ios/ipa/Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/App.app ios/ipa/Payload/SoulDungeon.app
+          cd ios/ipa
+          zip -qr ../../SoulDungeon-iOS.ipa Payload
+
+      - name: Upload iOS .ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoulDungeon-iOS-ipa
+          path: SoulDungeon-iOS.ipa
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish Release Assets (.exe & .ipa)
+    needs: [build-windows-exe, build-ios-ipa]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: List release files
+        run: ls -lh release-assets
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          TAG="latest-build"
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" -R "$REPO" release-assets/SoulDungeon-Windows.exe release-assets/SoulDungeon-iOS.ipa --clobber
+          else
+            gh release create "$TAG" -R "$REPO" \
+              release-assets/SoulDungeon-Windows.exe \
+              release-assets/SoulDungeon-iOS.ipa \
+              --title "Soul Dungeon — Windows (.exe) & iOS (.ipa)" \
+              --notes "Bản build tự động gồm:
+- **SoulDungeon-Windows.exe**: Bản Windows Portable (chạy trực tiếp không cần cài đặt).
+- **SoulDungeon-iOS.ipa**: Bản iOS unsigned (cài lên iPhone/iPad qua Sideloadly, AltStore, SideStore hoặc TrollStore)."
+          fi
