@@ -32,6 +32,19 @@ export interface Bullet {
   freezeDuration: number;
   chainLightning: number;
   chainRange: number;
+  poisonDps: number;
+  poisonDuration: number;
+  burnDps: number;
+  burnDuration: number;
+  stunDuration: number;
+  slowAmount: number;
+  slowDuration: number;
+  lifesteal: number;
+  isCrit: boolean;
+  isLaserBeam: boolean;
+  leavesVoidTrail: boolean;
+  isBatHeal: boolean;
+  destroysEnemyBullets: boolean;
   hitIds: Set<number>;
 }
 
@@ -53,13 +66,26 @@ export interface BulletSpawnParams {
   freezeDuration?: number;
   chainLightning?: number;
   chainRange?: number;
+  poisonDps?: number;
+  poisonDuration?: number;
+  burnDps?: number;
+  burnDuration?: number;
+  stunDuration?: number;
+  slowAmount?: number;
+  slowDuration?: number;
+  lifesteal?: number;
+  isCrit?: boolean;
+  isLaserBeam?: boolean;
+  leavesVoidTrail?: boolean;
+  isBatHeal?: boolean;
+  destroysEnemyBullets?: boolean;
 }
 
 export class BulletPool {
   public readonly items: Bullet[];
   public activeCount = 0;
 
-  constructor(capacity = 320) {
+  constructor(capacity = 420) {
     this.items = Array.from({ length: capacity }, () => ({
       active: false,
       x: 0,
@@ -83,6 +109,19 @@ export class BulletPool {
       freezeDuration: 0,
       chainLightning: 0,
       chainRange: 0,
+      poisonDps: 0,
+      poisonDuration: 0,
+      burnDps: 0,
+      burnDuration: 0,
+      stunDuration: 0,
+      slowAmount: 0,
+      slowDuration: 0,
+      lifesteal: 0,
+      isCrit: false,
+      isLaserBeam: false,
+      leavesVoidTrail: false,
+      isBatHeal: false,
+      destroysEnemyBullets: false,
       hitIds: new Set<number>()
     }));
   }
@@ -112,7 +151,20 @@ export class BulletPool {
         b.explosiveRadius = params.explosiveRadius ?? 0;
         b.freezeDuration = params.freezeDuration ?? 0;
         b.chainLightning = params.chainLightning ?? 0;
-        b.chainRange = params.chainRange ?? 60;
+        b.chainRange = params.chainRange ?? 70;
+        b.poisonDps = params.poisonDps ?? 0;
+        b.poisonDuration = params.poisonDuration ?? 0;
+        b.burnDps = params.burnDps ?? 0;
+        b.burnDuration = params.burnDuration ?? 0;
+        b.stunDuration = params.stunDuration ?? 0;
+        b.slowAmount = params.slowAmount ?? 0;
+        b.slowDuration = params.slowDuration ?? 0;
+        b.lifesteal = params.lifesteal ?? 0;
+        b.isCrit = Boolean(params.isCrit);
+        b.isLaserBeam = Boolean(params.isLaserBeam);
+        b.leavesVoidTrail = Boolean(params.leavesVoidTrail);
+        b.isBatHeal = Boolean(params.isBatHeal);
+        b.destroysEnemyBullets = Boolean(params.destroysEnemyBullets);
         b.hitIds.clear();
         return b;
       }
@@ -128,20 +180,37 @@ export class BulletPool {
     this.activeCount = 0;
   }
 
+  public clearEnemyBulletsAround(x: number, y: number, radius: number): number {
+    const r2 = radius * radius;
+    let cleared = 0;
+    for (let i = 0; i < this.items.length; i++) {
+      const b = this.items[i];
+      if (!b.active || b.owner !== 'enemy') continue;
+      if (distSq(b.x, b.y, x, y) <= r2) {
+        b.active = false;
+        cleared++;
+      }
+    }
+    return cleared;
+  }
+
   public update(
     dt: number,
     isSolidAt: (x: number, y: number, r: number) => boolean,
     targets: BulletTarget[],
-    onWallHit?: (b: Bullet) => void
+    onWallHit?: (b: Bullet) => void,
+    enemyTimeScale = 1
   ): void {
     let count = 0;
     for (let i = 0; i < this.items.length; i++) {
       const b = this.items[i];
       if (!b.active) continue;
 
-      // Homing steering for player magic projectiles
+      const stepDt = b.owner === 'enemy' ? dt * enemyTimeScale : dt;
+
+      // Homing steering for player magic / bat projectiles
       if (b.homing > 0 && b.owner === 'player' && targets.length > 0) {
-        let bestDist = 170 * 170;
+        let bestDist = 175 * 175;
         let target: BulletTarget | null = null;
         for (let t = 0; t < targets.length; t++) {
           const cand = targets[t];
@@ -158,7 +227,7 @@ export class BulletPool {
           let diff = wantAngle - curAngle;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          const maxTurn = b.homing * dt;
+          const maxTurn = b.homing * stepDt;
           const turn = Math.max(-maxTurn, Math.min(maxTurn, diff));
           const nextAngle = curAngle + turn;
           b.vx = Math.cos(nextAngle) * b.speed;
@@ -168,9 +237,9 @@ export class BulletPool {
 
       b.prevX = b.x;
       b.prevY = b.y;
-      const nextX = b.x + b.vx * dt;
-      const nextY = b.y + b.vy * dt;
-      b.life -= dt;
+      const nextX = b.x + b.vx * stepDt;
+      const nextY = b.y + b.vy * stepDt;
+      b.life -= stepDt;
 
       if (b.life <= 0) {
         b.active = false;
@@ -192,8 +261,8 @@ export class BulletPool {
           }
           b.bouncesLeft--;
           b.hitIds.clear();
-          b.x += b.vx * dt;
-          b.y += b.vy * dt;
+          b.x += b.vx * stepDt;
+          b.y += b.vy * stepDt;
         } else {
           b.active = false;
           onWallHit?.(b);
@@ -216,13 +285,29 @@ export class BulletPool {
 
       const rx = Math.round(b.x);
       const ry = Math.round(b.y);
+
+      if (b.isLaserBeam || b.leavesVoidTrail) {
+        ctx.save();
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = Math.max(2, b.radius * 1.4);
+        ctx.beginPath();
+        ctx.moveTo(Math.round(b.prevX - b.vx * 0.03), Math.round(b.prevY - b.vy * 0.03));
+        ctx.lineTo(rx, ry);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+
       const size = Math.max(2, Math.round(b.radius * 2));
       const half = Math.floor(size / 2);
 
       ctx.fillStyle = '#14111c';
       ctx.fillRect(rx - half - 1, ry - half - 1, size + 2, size + 2);
 
-      ctx.fillStyle = b.color;
+      ctx.fillStyle = b.isCrit ? '#ffbe0b' : b.color;
       ctx.fillRect(rx - half, ry - half, size, size);
 
       ctx.fillStyle = '#ffffff';

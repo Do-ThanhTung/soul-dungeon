@@ -3,10 +3,9 @@ import { distSq, normalize } from '../core/collision';
 import type { WeaponConfig } from '../core/types';
 import { getRarityColor } from '../data';
 
-export type PickupKind = 'coin' | 'energy' | 'gem' | 'weapon';
+export type PickupKind = 'coin' | 'energy' | 'gem' | 'weapon' | 'key' | 'hp_potion' | 'energy_potion';
 
 export interface Pickup {
-  id: number;
   kind: PickupKind;
   x: number;
   y: number;
@@ -16,34 +15,29 @@ export interface Pickup {
   vz: number;
   value: number;
   weapon?: WeaponConfig;
-  age: number;
-  collected: boolean;
+  bobTime: number;
 }
-
-let nextPickupId = 1;
 
 export function createPickup(
   kind: PickupKind,
   x: number,
   y: number,
-  value = 1,
+  value: number,
   weapon?: WeaponConfig
 ): Pickup {
   const angle = Math.random() * Math.PI * 2;
-  const speed = kind === 'weapon' ? 22 : 36 + Math.random() * 34;
+  const speed = kind === 'weapon' ? 18 : 34 + Math.random() * 34;
   return {
-    id: nextPickupId++,
     kind,
     x,
     y,
     vx: Math.cos(angle) * speed,
     vy: Math.sin(angle) * speed,
     z: 2,
-    vz: kind === 'weapon' ? 95 : 75 + Math.random() * 45,
+    vz: kind === 'weapon' ? 42 : 58 + Math.random() * 36,
     value,
     weapon,
-    age: 0,
-    collected: false
+    bobTime: Math.random() * Math.PI * 2
   };
 }
 
@@ -52,47 +46,44 @@ export function updatePickups(
   dt: number,
   playerX: number,
   playerY: number,
-  onCollectAuto: (p: Pickup) => void
+  onCollect: (p: Pickup) => void,
+  gemMagnetBonus = false
 ): void {
-  const magnetRangeSq = 56 * 56;
-  const collectRangeSq = 11 * 11;
-
+  const decay = Math.exp(-7 * dt);
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i];
-    p.age += dt;
+    p.bobTime += dt * 5;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    const damp = Math.exp(-7 * dt);
-    p.vx *= damp;
-    p.vy *= damp;
+    p.vx *= decay;
+    p.vy *= decay;
 
-    // Vertical drop pop & bounce physics
-    if (p.z > 0 || p.vz > 0) {
-      p.vz -= 340 * dt;
+    if (p.z > 0 || p.vz !== 0) {
       p.z += p.vz * dt;
+      p.vz -= 260 * dt;
       if (p.z <= 0) {
         p.z = 0;
         if (Math.abs(p.vz) > 22) {
-          p.vz = -p.vz * 0.45;
+          p.vz = -p.vz * 0.42;
         } else {
           p.vz = 0;
         }
       }
     }
 
-    if (p.kind === 'coin' || p.kind === 'energy' || p.kind === 'gem') {
-      const dSq = distSq(p.x, p.y, playerX, playerY);
-      if (dSq < collectRangeSq && p.age > 0.18) {
-        p.collected = true;
-        onCollectAuto(p);
-        pickups.splice(i, 1);
-        continue;
-      }
-      if (dSq < magnetRangeSq && p.age > 0.25) {
-        const dir = normalize(playerX - p.x, playerY - p.y);
-        p.x += dir.x * 140 * dt;
-        p.y += dir.y * 140 * dt;
-      }
+    if (p.kind === 'weapon') continue;
+
+    const magnetRadius = p.kind === 'gem' && gemMagnetBonus ? 110 : 54;
+    const dSq = distSq(p.x, p.y, playerX, playerY);
+    if (dSq < magnetRadius * magnetRadius) {
+      const dir = normalize(playerX - p.x, playerY - p.y);
+      p.x += dir.x * 168 * dt;
+      p.y += dir.y * 168 * dt;
+    }
+
+    if (dSq < 11 * 11) {
+      onCollect(p);
+      pickups.splice(i, 1);
     }
   }
 }
@@ -103,80 +94,82 @@ export function renderPickups(
   assets: AssetManager,
   playerX: number,
   playerY: number
-): Pickup | null {
-  let nearestWeapon: Pickup | null = null;
-  let nearestDistSq = 28 * 28;
-
+): void {
   for (let i = 0; i < pickups.length; i++) {
     const p = pickups[i];
+    const idleBob = p.z <= 0.1 ? Math.round(Math.sin(p.bobTime) * 1.4) : 0;
+    const heightOffset = Math.round(p.z) + idleBob;
     const rx = Math.round(p.x);
-    const ry = Math.round(p.y);
-    const idleBob = p.z <= 0.1 ? Math.sin(p.age * 5) * 1.4 : 0;
-    const lift = Math.round(p.z - idleBob);
-
-    // Subtle ground shadow scales inversely with height
-    const shadowAlpha = Math.max(0.15, 0.42 - p.z * 0.015);
-    ctx.fillStyle = `rgba(0, 0, 0, ${shadowAlpha.toFixed(2)})`;
+    const ry = Math.round(p.y - heightOffset);
+    const shadowScale = Math.max(0.55, 1 - p.z / 28);
 
     if (p.kind === 'coin') {
-      ctx.fillRect(rx - 2, ry + 2, 4, 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fillRect(rx - 2, Math.round(p.y) + 2, Math.max(2, Math.round(5 * shadowScale)), 2);
       ctx.fillStyle = '#14111c';
-      ctx.fillRect(rx - 3, ry - 3 - lift, 6, 6);
+      ctx.fillRect(rx - 3, ry - 3, 6, 6);
       ctx.fillStyle = '#ffd166';
-      ctx.fillRect(rx - 2, ry - 2 - lift, 4, 4);
+      ctx.fillRect(rx - 2, ry - 2, 4, 4);
       ctx.fillStyle = '#fff3b0';
-      ctx.fillRect(rx - 1, ry - 1 - lift, 2, 2);
+      ctx.fillRect(rx - 1, ry - 1, 2, 2);
     } else if (p.kind === 'energy') {
-      ctx.fillRect(rx - 2, ry + 2, 4, 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(rx - 2, Math.round(p.y) + 2, Math.max(2, Math.round(4 * shadowScale)), 2);
       ctx.fillStyle = '#14111c';
-      ctx.fillRect(rx - 3, ry - 3 - lift, 6, 6);
+      ctx.fillRect(rx - 2, ry - 3, 5, 6);
       ctx.fillStyle = '#4cc9f0';
-      ctx.fillRect(rx - 2, ry - 2 - lift, 4, 4);
+      ctx.fillRect(rx - 1, ry - 2, 3, 4);
       ctx.fillStyle = '#caf0f8';
-      ctx.fillRect(rx - 1, ry - 1 - lift, 2, 2);
+      ctx.fillRect(rx, ry - 1, 1, 2);
     } else if (p.kind === 'gem') {
-      ctx.fillRect(rx - 2, ry + 3, 4, 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
+      ctx.fillRect(rx - 3, Math.round(p.y) + 3, Math.max(3, Math.round(6 * shadowScale)), 2);
       ctx.fillStyle = '#14111c';
-      ctx.fillRect(rx - 3, ry - 4 - lift, 6, 8);
+      ctx.fillRect(rx - 4, ry - 4, 8, 8);
       ctx.fillStyle = '#c77dff';
-      ctx.fillRect(rx - 2, ry - 3 - lift, 4, 6);
+      ctx.fillRect(rx - 3, ry - 3, 6, 6);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(rx - 1, ry - 2 - lift, 2, 2);
+      ctx.fillRect(rx - 1, ry - 2, 2, 2);
+    } else if (p.kind === 'key') {
+      ctx.fillStyle = '#14111c';
+      ctx.fillRect(rx - 4, ry - 2, 8, 5);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(rx - 3, ry - 1, 3, 3);
+      ctx.fillRect(rx, ry, 3, 1);
+      ctx.fillRect(rx + 2, ry + 1, 1, 1);
+    } else if (p.kind === 'hp_potion' || p.kind === 'energy_potion') {
+      ctx.fillStyle = '#14111c';
+      ctx.fillRect(rx - 3, ry - 4, 6, 8);
+      ctx.fillStyle = p.kind === 'hp_potion' ? '#ef476f' : '#4cc9f0';
+      ctx.fillRect(rx - 2, ry - 2, 4, 5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(rx - 1, ry - 3, 2, 1);
     } else if (p.kind === 'weapon' && p.weapon) {
       const rarityColor = getRarityColor(p.weapon.rarity);
-      ctx.fillRect(rx - 7, ry + 5, 14, 3);
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.fillRect(rx - 6, Math.round(p.y) + 4, Math.max(6, Math.round(12 * shadowScale)), 3);
+
       ctx.strokeStyle = rarityColor;
       ctx.lineWidth = 1;
-      ctx.strokeRect(rx - 8, ry - 8 - lift, 16, 16);
+      ctx.beginPath();
+      ctx.arc(rx, ry, 9, 0, Math.PI * 2);
+      ctx.stroke();
 
       const sprite = assets.get(p.weapon.spriteKey);
       if (sprite) {
-        ctx.drawImage(sprite, rx - 8, ry - 8 - lift, 16, 16);
-      } else {
-        ctx.fillStyle = rarityColor;
-        ctx.fillRect(rx - 5, ry - 2 - lift, 10, 4);
+        ctx.drawImage(sprite, rx - 8, ry - 8, 16, 16);
       }
 
-      const dSq = distSq(p.x, p.y, playerX, playerY);
-      if (dSq < nearestDistSq) {
-        nearestDistSq = dSq;
-        nearestWeapon = p;
+      if (distSq(playerX, playerY, p.x, p.y) < 30 * 30) {
+        ctx.font = 'bold 5px monospace';
+        ctx.textAlign = 'center';
+        const label = `[E] ${p.weapon.name}`;
+        const w = label.length * 3.4 + 6;
+        ctx.fillStyle = 'rgba(13, 12, 20, 0.88)';
+        ctx.fillRect(Math.round(rx - w / 2), ry - 18, Math.round(w), 9);
+        ctx.fillStyle = rarityColor;
+        ctx.fillText(label, rx, ry - 11);
       }
     }
   }
-
-  if (nearestWeapon && nearestWeapon.weapon) {
-    const rx = Math.round(nearestWeapon.x);
-    const ry = Math.round(nearestWeapon.y) - 14;
-    const label = `[E] ${nearestWeapon.weapon.name}`;
-    ctx.font = 'bold 5px monospace';
-    ctx.textAlign = 'center';
-    const w = label.length * 3.4 + 8;
-    ctx.fillStyle = 'rgba(13, 12, 20, 0.88)';
-    ctx.fillRect(Math.round(rx - w / 2), ry - 6, Math.round(w), 9);
-    ctx.fillStyle = getRarityColor(nearestWeapon.weapon.rarity);
-    ctx.fillText(label, rx, ry + 1);
-  }
-
-  return nearestWeapon;
 }

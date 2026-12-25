@@ -9,6 +9,7 @@ import { SaveManager } from './core/save';
 import type { Scene } from './core/types';
 import { DungeonScene } from './scenes/dungeon';
 import { GameOverScene, type RunSummary } from './scenes/gameover';
+import { HubScene, type RunConfig } from './scenes/hub';
 import { MenuScene } from './scenes/menu';
 import { SelectScene } from './scenes/select';
 import { Hud } from './ui/hud';
@@ -51,6 +52,7 @@ let activeScene: Scene;
 let dungeonScene: DungeonScene;
 let menuScene: MenuScene;
 let selectScene: SelectScene;
+let hubScene: HubScene;
 let gameOverScene: GameOverScene;
 let fadeTimer: number | null = null;
 
@@ -76,7 +78,7 @@ function switchScene(next: Scene, withFade = true): void {
     performSwap();
     sceneFadeEl.classList.remove('visible');
     fadeTimer = null;
-  }, 150);
+  }, 140);
 }
 
 const hud = new Hud(
@@ -84,9 +86,11 @@ const hud = new Hud(
   audio,
   save,
   () => dungeonScene.resume(),
-  () => switchScene(menuScene),
+  () => switchScene(hubScene),
   (slotIndex) => dungeonScene.selectWeaponSlot(slotIndex),
-  (buff) => dungeonScene.pickBuff(buff)
+  (buff) => dungeonScene.pickBuff(buff),
+  (weapon) => dungeonScene.pickChestWeapon(weapon),
+  () => dungeonScene.tryMergeWeapons()
 );
 hud.setVisible(false);
 
@@ -102,21 +106,49 @@ selectScene = new SelectScene(
   assets,
   save,
   audio,
-  (heroId, seed) => {
-    dungeonScene.setRunConfig(heroId, seed);
-    switchScene(dungeonScene);
+  (heroId, skinId) => {
+    hubScene.setHero(heroId, skinId);
+    switchScene(hubScene);
   },
   () => switchScene(menuScene)
+);
+
+hubScene = new HubScene(
+  screenRoot,
+  assets,
+  audio,
+  camera,
+  input,
+  save,
+  (runConfig: RunConfig) => {
+    dungeonScene.setRunConfig(runConfig);
+    switchScene(dungeonScene);
+  },
+  () => switchScene(selectScene),
+  () => switchScene(menuScene),
+  (active: boolean) => mobileControls.setActive(active)
 );
 
 gameOverScene = new GameOverScene(
   screenRoot,
   save,
   audio,
-  (heroId) => {
-    dungeonScene.setRunConfig(heroId, generateRandomSeed());
+  (summary: RunSummary) => {
+    const baseCfg = summary.lastRunConfig;
+    dungeonScene.setRunConfig({
+      heroId: baseCfg?.heroId ?? summary.heroId,
+      skinId: baseCfg?.skinId ?? save.getSelectedSkinId(summary.heroId),
+      petId: baseCfg?.petId ?? save.data.selectedPetId,
+      petSkinId: baseCfg?.petSkinId ?? save.getSelectedPetSkinId(save.data.selectedPetId),
+      mechId: save.data.selectedMechId,
+      mountId: save.data.selectedMountId,
+      modeId: baseCfg?.modeId ?? 'classic',
+      seed: generateRandomSeed(),
+      modifiers: baseCfg?.modifiers ?? []
+    });
     switchScene(dungeonScene);
   },
+  () => switchScene(hubScene),
   () => switchScene(menuScene)
 );
 
@@ -132,7 +164,8 @@ dungeonScene = new DungeonScene(
     gameOverScene.setSummary(summary);
     switchScene(gameOverScene);
   },
-  (active: boolean) => mobileControls.setActive(active)
+  (active: boolean) => mobileControls.setActive(active),
+  (ratio: number, secLeft: number) => mobileControls.setSkillCooldown(ratio, secLeft)
 );
 
 window.addEventListener('beforeunload', () => {

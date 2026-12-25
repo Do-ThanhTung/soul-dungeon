@@ -1,10 +1,10 @@
 import type { AssetManager } from '../core/assets';
 import { distSq } from '../core/collision';
 import type { WeaponConfig } from '../core/types';
-import { getRandomWeapon, getRarityColor } from '../data';
+import { getRandomWeaponWeighted, getRarityColor } from '../data';
 import type { Player } from '../entities/player';
 
-export type ShopItemKind = 'weapon' | 'hp_potion' | 'energy_potion' | 'armor_up';
+export type ShopItemKind = 'weapon' | 'hp_potion' | 'energy_potion' | 'armor_up' | 'key';
 
 export interface ShopItem {
   id: string;
@@ -30,20 +30,20 @@ export interface StatueProp {
   used: boolean;
 }
 
+export interface AltarProp {
+  x: number;
+  y: number;
+  used: boolean;
+}
+
 export function createShopInventory(
   floor: number,
   excludeWeaponIds: string[] = [],
-  rng: () => number = Math.random
+  rng: () => number = Math.random,
+  priceMult = 1
 ): ShopItem[] {
-  const shopWeapon = getRandomWeapon(0.08 * floor, excludeWeaponIds, rng);
-  const weaponCost =
-    shopWeapon.rarity === 'legendary'
-      ? 36 + floor * 5
-      : shopWeapon.rarity === 'epic'
-        ? 26 + floor * 4
-        : shopWeapon.rarity === 'rare'
-          ? 18 + floor * 3
-          : 12 + floor * 2;
+  const shopWeapon = getRandomWeaponWeighted(floor + 1, 0.1 * floor, excludeWeaponIds, rng);
+  const weaponCost = Math.round(shopWeapon.price * priceMult);
 
   return [
     {
@@ -51,7 +51,7 @@ export function createShopInventory(
       kind: 'weapon',
       name: shopWeapon.name,
       cost: weaponCost,
-      x: 96,
+      x: 84,
       y: 112,
       sold: false,
       weapon: shopWeapon
@@ -60,8 +60,17 @@ export function createShopInventory(
       id: 'shop_hp',
       kind: 'hp_potion',
       name: 'Bình Máu (+3 HP)',
-      cost: 10,
-      x: 152,
+      cost: Math.round(10 * priceMult),
+      x: 132,
+      y: 112,
+      sold: false
+    },
+    {
+      id: 'shop_energy',
+      kind: 'energy_potion',
+      name: 'Bình NL (+60 ENG)',
+      cost: Math.round(9 * priceMult),
+      x: 176,
       y: 112,
       sold: false
     },
@@ -69,8 +78,8 @@ export function createShopInventory(
       id: 'shop_armor',
       kind: 'armor_up',
       name: 'Khắc Giáp (+1 MAX ARM)',
-      cost: 18 + floor * 3,
-      x: 208,
+      cost: Math.round((18 + floor * 2) * priceMult),
+      x: 222,
       y: 112,
       sold: false
     }
@@ -101,6 +110,10 @@ export function purchaseShopItem(
     player.energyPotions += 1;
     return { ok: true, message: '+1 BÌNH ENERGY [2]' };
   }
+  if (item.kind === 'key') {
+    player.keys += 1;
+    return { ok: true, message: '+1 CHÌA KHÓA' };
+  }
   player.maxArmor += 1;
   player.armor = player.maxArmor;
   return { ok: true, message: '+1 GIÁP TỐI ĐA!' };
@@ -113,7 +126,6 @@ export function renderShopRoom(
   playerX: number,
   playerY: number
 ): void {
-  // Draw shopkeeper NPC behind counter
   const keeper = assets.get('prop_shopkeeper');
   if (keeper) {
     ctx.fillStyle = 'rgba(0,0,0,0.4)';
@@ -125,18 +137,16 @@ export function renderShopRoom(
   ctx.fillStyle = '#ffd166';
   ctx.fillText('THƯƠNG NHÂN', 152, 69);
 
-  // Rug under pedestals
   ctx.fillStyle = 'rgba(76, 201, 240, 0.14)';
-  ctx.fillRect(72, 98, 160, 28);
+  ctx.fillRect(62, 98, 182, 28);
   ctx.strokeStyle = '#4cc9f0';
   ctx.lineWidth = 1;
-  ctx.strokeRect(72, 98, 160, 28);
+  ctx.strokeRect(62, 98, 182, 28);
 
   for (const item of items) {
     const rx = Math.round(item.x);
     const ry = Math.round(item.y);
 
-    // Pedestal
     ctx.fillStyle = '#252136';
     ctx.fillRect(rx - 9, ry - 4, 18, 12);
     ctx.strokeStyle = item.sold ? '#443d59' : '#ffd166';
@@ -156,6 +166,11 @@ export function renderShopRoom(
       ctx.fillRect(rx - 3, ry - 9, 6, 8);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(rx - 2, ry - 11, 4, 2);
+    } else if (item.kind === 'energy_potion') {
+      ctx.fillStyle = '#4cc9f0';
+      ctx.fillRect(rx - 3, ry - 9, 6, 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(rx - 2, ry - 11, 4, 2);
     } else {
       ctx.fillStyle = '#9aa5b8';
       ctx.fillRect(rx - 4, ry - 9, 8, 8);
@@ -163,7 +178,6 @@ export function renderShopRoom(
       ctx.fillRect(rx - 2, ry - 7, 4, 4);
     }
 
-    // Price tag
     ctx.fillStyle = '#ffd166';
     ctx.fillText(`${item.cost}C`, rx, ry + 15);
 

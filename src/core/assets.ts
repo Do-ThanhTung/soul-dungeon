@@ -960,6 +960,7 @@ function createProceduralSprites(): Record<string, HTMLCanvasElement> {
 }
 
 import { CUSTOM_SPRITES } from '../data/assetsManifest';
+import { createStep4Sprites } from './spritesStep4';
 
 export class AssetManager {
   private sprites = new Map<string, SpriteSource>();
@@ -967,6 +968,10 @@ export class AssetManager {
   constructor() {
     const procedural = createProceduralSprites();
     for (const [key, canvas] of Object.entries(procedural)) {
+      this.sprites.set(key, canvas);
+    }
+    const step4 = createStep4Sprites();
+    for (const [key, canvas] of Object.entries(step4)) {
       this.sprites.set(key, canvas);
     }
     this.loadManifestOverrides();

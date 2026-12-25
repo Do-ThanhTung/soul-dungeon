@@ -1,17 +1,27 @@
 import type { AudioManager } from '../core/audio';
 import type { SaveManager } from '../core/save';
 import type { BuffConfig } from '../core/types';
-import { getRarityColor, getRarityLabelVi } from '../data';
+import {
+  getModifierById,
+  getRarityColor,
+  getRarityLabelVi,
+  type Weapon
+} from '../data';
 import type { Boss } from '../entities/boss';
+import type { PetCompanion } from '../entities/pet';
 import type { Player } from '../entities/player';
 import type { DungeonFloorMap } from '../scenes/dungeonMap';
 import { MinimapRenderer } from './minimap';
 
 export interface HudState {
   player: Player;
+  pet: PetCompanion | null;
   boss: Boss | null;
   seed: number;
   floor: number;
+  stageLabel: string;
+  modeName: string;
+  modifiers: string[];
   biomeName: string;
   roomLabel: string;
   enemiesAlive: number;
@@ -26,6 +36,7 @@ export interface HudState {
   paused: boolean;
   dead: boolean;
   buffChoices: BuffConfig[] | null;
+  weaponChoices: Weapon[] | null;
   map: DungeonFloorMap;
   currentCol: number;
   currentRow: number;
@@ -46,6 +57,7 @@ export class Hud {
   private currencyText!: HTMLElement;
   private scoreText!: HTMLElement;
   private comboBadge!: HTMLElement;
+  private statusStrip!: HTMLElement;
   private buffsStrip!: HTMLElement;
 
   private bossBar!: HTMLElement;
@@ -59,6 +71,7 @@ export class Hud {
   private minimap!: MinimapRenderer;
 
   private weaponSlotsEl!: HTMLElement;
+  private skillRingEl!: HTMLElement;
   private skillName!: HTMLElement;
   private skillStatus!: HTMLElement;
 
@@ -73,15 +86,20 @@ export class Hud {
   private deathStats!: HTMLElement;
   private buffOverlay!: HTMLElement;
   private buffChoicesGrid!: HTMLElement;
+  private chestOverlay!: HTMLElement;
+  private chestChoicesGrid!: HTMLElement;
 
   private onResume: () => void;
   private onRestart: () => void;
   private onSelectWeapon: (slotIndex: number) => void;
   private onPickBuff: (buff: BuffConfig) => void;
+  private onPickWeapon: (weapon: Weapon) => void;
+  private onMergeWeapons: () => void;
 
   private lastWeaponSignature = '';
   private lastBuffSignature = '';
   private lastChoicesSignature = '';
+  private lastWeaponChoicesSig = '';
 
   constructor(
     root: HTMLElement,
@@ -90,7 +108,9 @@ export class Hud {
     onResume: () => void,
     onRestart: () => void,
     onSelectWeapon: (slotIndex: number) => void,
-    onPickBuff: (buff: BuffConfig) => void
+    onPickBuff: (buff: BuffConfig) => void,
+    onPickWeapon: (weapon: Weapon) => void,
+    onMergeWeapons: () => void
   ) {
     this.root = root;
     this.audio = audio;
@@ -99,6 +119,8 @@ export class Hud {
     this.onRestart = onRestart;
     this.onSelectWeapon = onSelectWeapon;
     this.onPickBuff = onPickBuff;
+    this.onPickWeapon = onPickWeapon;
+    this.onMergeWeapons = onMergeWeapons;
     this.mount();
   }
 
@@ -108,6 +130,7 @@ export class Hud {
       this.pauseOverlay.classList.remove('visible');
       this.deathOverlay.classList.remove('visible');
       this.buffOverlay.classList.remove('visible');
+      this.chestOverlay.classList.remove('visible');
       this.hurtVignetteEl.classList.remove('visible');
     } else {
       this.syncPauseAudioUi();
@@ -152,6 +175,7 @@ export class Hud {
           <span id="hud-score-text">ĐIỂM 0</span>
           <span class="hud-combo-badge" id="hud-combo-badge">COMBO x2</span>
         </div>
+        <div class="hud-status-strip" id="hud-status-strip"></div>
       </div>
 
       <div class="hud-buffs-strip" id="hud-buffs-strip"></div>
@@ -168,7 +192,7 @@ export class Hud {
       </div>
 
       <div class="hud-panel hud-top-right">
-        <div class="hud-room-badge" id="hud-room-badge">TẦNG 1</div>
+        <div class="hud-room-badge" id="hud-room-badge">CLASSIC 1-1</div>
         <div class="hud-sub" id="hud-room-sub">Quái: 0 | FPS: 60</div>
         <canvas id="hud-minimap" width="116" height="116"></canvas>
       </div>
@@ -178,21 +202,32 @@ export class Hud {
       <div class="hud-bottom-left">
         <div class="hud-weapon-group" id="hud-weapon-slots"></div>
         <div class="hud-panel hud-skill-slot">
-          <div class="hud-weapon-name" id="hud-skill-name">[SPACE] Skill</div>
-          <div class="hud-skill-ready" id="hud-skill-status">SẴN SÀNG</div>
+          <div class="hud-skill-ring" id="hud-skill-ring">SP</div>
+          <div>
+            <div class="hud-weapon-name" id="hud-skill-name">[SPACE] Skill</div>
+            <div class="hud-skill-ready" id="hud-skill-status">SẴN SÀNG</div>
+          </div>
         </div>
       </div>
 
       <div class="hud-panel hud-controls-hint">
         WASD: Di chuyển | Chuột trái: Bắn | SPACE: Kỹ năng<br />
-        Cuộn chuột / E: Đổi vũ khí & Tương tác | 1/2: Bình HP/ENG | ESC: Tạm dừng
+        Cuộn chuột / E: Đổi vũ khí & Tương tác | F: Ghép vũ khí | 1/2: Bình HP/ENG | ESC: Tạm dừng
       </div>
 
       <div class="hud-overlay" id="hud-buff-overlay">
         <div class="hud-panel hud-modal" style="max-width:580px;">
           <h2>TƯỢNG BUFF — CHỌN 1 TRONG 3</h2>
-          <p>Chọn một sức mạnh vĩnh viễn cho lượt chơi này:</p>
+          <p>Chọn một sức mạnh cho lượt chơi này:</p>
           <div class="buff-choices-grid" id="hud-buff-choices"></div>
+        </div>
+      </div>
+
+      <div class="hud-overlay" id="hud-chest-overlay">
+        <div class="hud-panel hud-modal" style="max-width:620px;">
+          <h2 style="color:#ffd166">RƯƠNG VŨ KHÍ — CHỌN 1 TRONG 3</h2>
+          <p>Chạm thẻ hoặc nhấn phím [1] [2] [3] để trang bị vũ khí:</p>
+          <div class="buff-choices-grid" id="hud-chest-choices"></div>
         </div>
       </div>
 
@@ -206,7 +241,7 @@ export class Hud {
             <span id="pause-volume-label">70%</span>
           </div>
           <button class="pixel-btn primary" id="btn-resume" type="button">Tiếp tục</button>
-          <button class="pixel-btn" id="btn-pause-restart" type="button">Về Menu chính</button>
+          <button class="pixel-btn" id="btn-pause-restart" type="button">Về Sảnh / Menu</button>
         </div>
       </div>
 
@@ -214,7 +249,7 @@ export class Hud {
         <div class="hud-panel hud-modal">
           <h2>BẠN ĐÃ GỤC NGÃ</h2>
           <p id="hud-death-stats">Phòng đã qua: 0 | Quái đã diệt: 0</p>
-          <button class="pixel-btn" id="btn-death-restart" type="button">Thử lại (Enter / R)</button>
+          <button class="pixel-btn" id="btn-death-restart" type="button">Thử lại</button>
         </div>
       </div>
     `;
@@ -229,6 +264,7 @@ export class Hud {
     this.currencyText = this.root.querySelector('#hud-currency-text') as HTMLElement;
     this.scoreText = this.root.querySelector('#hud-score-text') as HTMLElement;
     this.comboBadge = this.root.querySelector('#hud-combo-badge') as HTMLElement;
+    this.statusStrip = this.root.querySelector('#hud-status-strip') as HTMLElement;
     this.buffsStrip = this.root.querySelector('#hud-buffs-strip') as HTMLElement;
 
     this.bossBar = this.root.querySelector('#hud-boss-bar') as HTMLElement;
@@ -243,6 +279,7 @@ export class Hud {
     this.minimap = new MinimapRenderer(minimapCanvas);
 
     this.weaponSlotsEl = this.root.querySelector('#hud-weapon-slots') as HTMLElement;
+    this.skillRingEl = this.root.querySelector('#hud-skill-ring') as HTMLElement;
     this.skillName = this.root.querySelector('#hud-skill-name') as HTMLElement;
     this.skillStatus = this.root.querySelector('#hud-skill-status') as HTMLElement;
 
@@ -255,6 +292,8 @@ export class Hud {
     this.deathStats = this.root.querySelector('#hud-death-stats') as HTMLElement;
     this.buffOverlay = this.root.querySelector('#hud-buff-overlay') as HTMLElement;
     this.buffChoicesGrid = this.root.querySelector('#hud-buff-choices') as HTMLElement;
+    this.chestOverlay = this.root.querySelector('#hud-chest-overlay') as HTMLElement;
+    this.chestChoicesGrid = this.root.querySelector('#hud-chest-choices') as HTMLElement;
 
     this.root.querySelector('#btn-resume')?.addEventListener('click', () => this.onResume());
     this.root.querySelector('#btn-pause-restart')?.addEventListener('click', () => this.onRestart());
@@ -286,7 +325,8 @@ export class Hud {
   }
 
   private renderWeaponSlots(player: Player): void {
-    const sig = `${player.activeWeaponIndex}|${player.damageBonus}|${player.weapons.map((w) => w.id).join(',')}`;
+    const canMerge = player.canMergeHeldWeapons();
+    const sig = `${player.activeWeaponIndex}|${player.damageBonus}|${canMerge}|${player.weapons.map((w) => w.id).join(',')}`;
     if (sig === this.lastWeaponSignature) return;
     this.lastWeaponSignature = sig;
 
@@ -298,16 +338,9 @@ export class Hud {
       slot.className = `hud-panel hud-weapon-slot ${i === player.activeWeaponIndex ? 'active' : ''}`;
       if (w) {
         const rarityColor = getRarityColor(w.rarity);
-        const fx: string[] = [];
-        if (w.bounces) fx.push('Nảy');
-        if (w.pierce) fx.push('Xuyên');
-        if (w.explosiveRadius) fx.push('Nổ');
-        if (w.freezeDuration) fx.push('Băng');
-        if (w.chainLightning) fx.push('Điện');
-        const fxStr = fx.length > 0 ? ` · ${fx.join('/')}` : '';
         slot.innerHTML = `
           <div class="hud-weapon-name" style="color:${rarityColor}">[${i === 0 ? 'I' : 'II'}] ${w.name}</div>
-          <div class="hud-weapon-meta">${getRarityLabelVi(w.rarity)} | DMG ${w.damage + player.damageBonus} | ENG ${w.energyCost}${fxStr}</div>
+          <div class="hud-weapon-meta">${getRarityLabelVi(w.rarity)} | DMG ${w.damage + player.damageBonus} | NL ${w.energyCost}</div>
         `;
         slot.addEventListener('click', () => this.onSelectWeapon(i));
       } else {
@@ -318,14 +351,33 @@ export class Hud {
       }
       this.weaponSlotsEl.appendChild(slot);
     }
+
+    if (canMerge) {
+      const mergeBtn = document.createElement('button');
+      mergeBtn.type = 'button';
+      mergeBtn.className = 'pixel-btn compact primary hud-merge-btn';
+      mergeBtn.textContent = '⚒ [F] GHÉP BẬC CAO!';
+      mergeBtn.addEventListener('click', () => this.onMergeWeapons());
+      this.weaponSlotsEl.appendChild(mergeBtn);
+    }
   }
 
-  private renderBuffPills(player: Player): void {
-    const sig = player.buffs.map((b) => b.id).join(',');
+  private renderBuffPills(player: Player, modifiers: string[]): void {
+    const sig = `${player.buffs.map((b) => b.id).join(',')}|${modifiers.join(',')}`;
     if (sig === this.lastBuffSignature) return;
     this.lastBuffSignature = sig;
 
     this.buffsStrip.innerHTML = '';
+    for (const mid of modifiers) {
+      const mod = getModifierById(mid);
+      if (!mod) continue;
+      const pill = document.createElement('span');
+      pill.className = 'hud-buff-pill';
+      pill.style.borderColor = mod.color;
+      pill.style.color = mod.color;
+      pill.textContent = `⚡ ${mod.name}`;
+      this.buffsStrip.appendChild(pill);
+    }
     for (const b of player.buffs) {
       const pill = document.createElement('span');
       pill.className = 'hud-buff-pill';
@@ -359,6 +411,31 @@ export class Hud {
     });
   }
 
+  private renderWeaponChoices(choices: Weapon[] | null): void {
+    const sig = choices ? choices.map((c) => c.id).join('|') : '';
+    this.chestOverlay.classList.toggle('visible', Boolean(choices && choices.length > 0));
+    if (sig === this.lastWeaponChoicesSig) return;
+    this.lastWeaponChoicesSig = sig;
+
+    this.chestChoicesGrid.innerHTML = '';
+    if (!choices) return;
+
+    choices.forEach((w, idx) => {
+      const col = getRarityColor(w.rarity);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'buff-card-btn';
+      btn.style.borderColor = col;
+      btn.innerHTML = `
+        <div class="buff-card-title" style="color:${col}">[${idx + 1}] ${w.name}</div>
+        <div class="buff-card-desc" style="color:${col};font-weight:bold">${getRarityLabelVi(w.rarity)} · ${w.weaponClass.toUpperCase()}</div>
+        <div class="buff-card-desc">DMG ${w.damage} · NL ${w.energy} · ${w.description}</div>
+      `;
+      btn.addEventListener('click', () => this.onPickWeapon(w));
+      this.chestChoicesGrid.appendChild(btn);
+    });
+  }
+
   public update(dt: number, state: HudState): void {
     const p = state.player;
     this.hurtVignetteEl.classList.toggle('visible', state.hurtVignette);
@@ -379,12 +456,20 @@ export class Hud {
     this.energyFill.style.width = `${engPct}%`;
     this.energyText.textContent = `${Math.floor(p.energy)} / ${p.maxEnergy}`;
 
-    this.currencyText.innerHTML = `<span style="color:#ffd166">COIN ${p.coins}</span> · <span style="color:#c77dff">GEM ${p.gems}</span> · <span style="color:#ef476f">[1]HP:${p.hpPotions}</span> <span style="color:#4cc9f0">[2]EN:${p.energyPotions}</span>`;
+    this.currencyText.innerHTML = `<span style="color:#ffd166">C:${p.coins}</span> · <span style="color:#c77dff">G:${p.gems}</span> · <span style="color:#ffbe0b">🔑${p.keys}</span> · <span style="color:#ef476f">[1]${p.hpPotions}</span> <span style="color:#4cc9f0">[2]${p.energyPotions}</span>`;
     this.scoreText.textContent = `ĐIỂM ${state.score.toLocaleString('vi-VN')}`;
     this.comboBadge.classList.toggle('visible', state.combo >= 2);
     if (state.combo >= 2) {
       this.comboBadge.textContent = `COMBO x${state.combo}`;
     }
+
+    const parts: string[] = [];
+    if (p.mech) parts.push(`🤖 ${p.mech.name} ${p.mechHp}/${p.mechMaxHp}`);
+    if (p.mount) parts.push(`🐎 ${p.mount.name}`);
+    if (state.pet) {
+      parts.push(`🐾 ${state.pet.config.name} ${state.pet.isAlive ? `${state.pet.hp}/${state.pet.maxHp}` : 'KO'}`);
+    }
+    this.statusStrip.textContent = parts.join(' · ');
 
     const boss = state.boss;
     const showBoss = Boolean(boss && boss.isAlive);
@@ -393,37 +478,48 @@ export class Hud {
       this.bossName.textContent = `${boss.config.name} · ${boss.config.biome}`;
       this.bossPhase.textContent =
         boss.phase === 3
-          ? 'PHASE 3 (TUYỆT DIỆT)'
+          ? 'PHASE 3'
           : boss.phase === 2
-            ? 'PHASE 2 (CUỒNG NỘ)'
+            ? 'PHASE 2'
             : 'PHASE 1';
       this.bossFill.style.width = `${(boss.hp / Math.max(1, boss.maxHp)) * 100}%`;
       this.bossHpText.textContent = `${boss.hp} / ${boss.maxHp}`;
     }
 
-    this.roomBadge.textContent = `TẦNG ${state.floor} · ${state.roomLabel}`;
+    this.roomBadge.textContent = `${state.modeName.toUpperCase()} · ${state.stageLabel}`;
     this.roomBadge.style.color = state.roomCleared ? '#80ed99' : '#ffd166';
-    this.roomSub.textContent = `SEED #${state.seed} | Quái: ${state.enemiesAlive} | ${state.fps} FPS`;
+    this.roomSub.textContent = `${state.roomLabel} | Quái: ${state.enemiesAlive} | ${state.fps} FPS`;
     this.minimap.render(state.map, state.currentCol, state.currentRow);
 
     this.renderWeaponSlots(p);
-    this.renderBuffPills(p);
+    this.renderBuffPills(p, state.modifiers);
     this.renderBuffChoices(state.buffChoices);
+    this.renderWeaponChoices(state.weaponChoices);
 
     const skill = p.config.skill;
     this.skillName.textContent = `[SPACE] ${skill.name}`;
+    const cdRatio = p.skillCooldown > 0 ? p.skillCooldown / Math.max(0.1, p.skillMaxCooldown) : 0;
     if (p.skillActiveTimer > 0) {
       this.skillStatus.className = 'hud-skill-ready';
-      this.skillStatus.textContent = `KÍCH HOẠT (${p.skillActiveTimer.toFixed(1)}s)`;
+      this.skillStatus.textContent = `HOẠT ĐỘNG (${p.skillActiveTimer.toFixed(1)}s)`;
+      this.skillRingEl.style.background = `conic-gradient(${skill.color} 360deg, #2b263d 0deg)`;
+      this.skillRingEl.textContent = 'ON';
     } else if (p.skillCooldown > 0) {
       this.skillStatus.className = 'hud-skill-cd';
-      this.skillStatus.textContent = `HỒI CHIÊU ${p.skillCooldown.toFixed(1)}s`;
-    } else if (p.energy < skill.energyCost) {
+      this.skillStatus.textContent = `HỒI ${p.skillCooldown.toFixed(1)}s`;
+      const deg = Math.round((1 - cdRatio) * 360);
+      this.skillRingEl.style.background = `conic-gradient(${skill.color} ${deg}deg, #2b263d ${deg}deg)`;
+      this.skillRingEl.textContent = `${Math.ceil(p.skillCooldown)}`;
+    } else if (p.energy < Math.round(skill.energyCost * p.energyCostMult)) {
       this.skillStatus.className = 'hud-skill-cd';
-      this.skillStatus.textContent = `THIẾU ENG (${skill.energyCost})`;
+      this.skillStatus.textContent = `THIẾU NL (${Math.round(skill.energyCost * p.energyCostMult)})`;
+      this.skillRingEl.style.background = '#2b263d';
+      this.skillRingEl.textContent = 'NL';
     } else {
       this.skillStatus.className = 'hud-skill-ready';
-      this.skillStatus.textContent = `SẴN SÀNG (-${skill.energyCost} ENG)`;
+      this.skillStatus.textContent = `SẴN SÀNG (-${Math.round(skill.energyCost * p.energyCostMult)} NL)`;
+      this.skillRingEl.style.background = `conic-gradient(#80ed99 360deg, #2b263d 0deg)`;
+      this.skillRingEl.textContent = 'OK';
     }
 
     if (this.bannerTimer > 0) {
@@ -433,7 +529,9 @@ export class Hud {
       }
     }
 
-    const modalOpen = Boolean(state.buffChoices && state.buffChoices.length > 0);
+    const modalOpen =
+      Boolean(state.buffChoices && state.buffChoices.length > 0) ||
+      Boolean(state.weaponChoices && state.weaponChoices.length > 0);
     const shouldPauseShow = state.paused && !state.dead && !modalOpen;
     if (shouldPauseShow && !this.pauseOverlay.classList.contains('visible')) {
       this.syncPauseAudioUi();
@@ -441,7 +539,7 @@ export class Hud {
     this.pauseOverlay.classList.toggle('visible', shouldPauseShow);
     this.deathOverlay.classList.toggle('visible', state.dead);
     if (state.dead) {
-      this.deathStats.textContent = `Tầng: ${state.floor} | Phòng đã clear: ${state.roomsClearedTotal} | Quái đã diệt: ${state.kills}`;
+      this.deathStats.textContent = `Tầng: ${state.floor} | Phòng: ${state.roomsClearedTotal} | Quái: ${state.kills}`;
     }
   }
 }

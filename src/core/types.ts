@@ -1,3 +1,8 @@
+import type { Character } from '../data/characters';
+import type { ExtendedBossConfig } from '../data/enemies';
+import type { Skill } from '../data/skills';
+import type { Weapon, WeaponRarity } from '../data/weapons';
+
 export interface Vec2 {
   x: number;
   y: number;
@@ -11,7 +16,7 @@ export interface Rect {
 }
 
 export type WeaponCategory = 'gun' | 'melee' | 'bow' | 'staff' | 'special';
-export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+export type Rarity = WeaponRarity;
 export type EnemyBehavior =
   | 'chaser'
   | 'ranged'
@@ -22,7 +27,16 @@ export type EnemyBehavior =
   | 'sniper'
   | 'spread';
 
-export type RoomKind = 'start' | 'combat' | 'chest' | 'shop' | 'statue' | 'vending' | 'boss';
+export type RoomKind =
+  | 'start'
+  | 'combat'
+  | 'chest'
+  | 'shop'
+  | 'statue'
+  | 'vending'
+  | 'boss'
+  | 'trial'
+  | 'secret';
 
 export type Direction = 'n' | 's' | 'e' | 'w';
 
@@ -33,65 +47,9 @@ export interface DoorMask {
   w: boolean;
 }
 
-export interface SkillConfig {
-  id: string;
-  name: string;
-  description: string;
-  cooldown: number;
-  energyCost: number;
-  duration: number;
-  bonusArmor?: number;
-  dashSpeed?: number;
-  fireRateMult?: number;
-  damageMult?: number;
-}
-
-export interface CharacterConfig {
-  id: string;
-  name: string;
-  title: string;
-  unlockCost: number;
-  maxHp: number;
-  maxArmor: number;
-  armorRegenDelay: number;
-  armorRegenRate: number;
-  maxEnergy: number;
-  speed: number;
-  radius: number;
-  startingWeaponId: string;
-  spriteKey: string;
-  skill: SkillConfig;
-}
-
-export interface WeaponConfig {
-  id: string;
-  name: string;
-  category: WeaponCategory;
-  subtype: string;
-  rarity: Rarity;
-  damage: number;
-  fireRate: number;
-  energyCost: number;
-  spread: number;
-  bulletSpeed: number;
-  projectileCount: number;
-  knockback: number;
-  recoilShake: number;
-  bulletRadius: number;
-  bulletColor: string;
-  bulletLife: number;
-  spriteKey: string;
-  meleeRange?: number;
-  meleeArc?: number;
-  destroysEnemyBullets?: boolean;
-  explosiveRadius?: number;
-  pierce?: number;
-  homing?: number;
-  bounces?: number;
-  freezeDuration?: number;
-  chainLightning?: number;
-  chainRange?: number;
-}
+export type SkillConfig = Skill;
+export type CharacterConfig = Character;
+export type WeaponConfig = Weapon;
 
 export interface EnemyConfig {
   id: string;
@@ -138,6 +96,8 @@ export interface BossConfig {
   accentColor: string;
   gemReward: number;
   coinReward: number;
+  patternSet?: ExtendedBossConfig['patternSet'];
+  description?: string;
 }
 
 export interface BuffConfig {

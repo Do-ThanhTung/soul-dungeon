@@ -313,7 +313,7 @@ body {
 
 .hud-buffs-strip {
   position: absolute;
-  top: 114px;
+  top: 142px;
   left: 12px;
   display: flex;
   flex-wrap: wrap;
@@ -1045,7 +1045,7 @@ body {
     font-size: 9px;
   }
   .hud-buffs-strip {
-    top: 96px;
+    top: 126px;
     left: 8px;
     max-width: 156px;
   }
@@ -1170,7 +1170,7 @@ body {
     font-size: 9px;
   }
   .hud-buffs-strip {
-    top: 84px;
+    top: 118px;
     left: 6px;
   }
   .hud-top-right {
@@ -1238,5 +1238,575 @@ body {
     width: 46px;
     height: 46px;
     font-size: 10px;
+  }
+}
+
+/* ================= STEP 4: SOUL KNIGHT FULL UI & RESPONSIVE 360x640 ================= */
+
+.codex-tabs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.sk-select-overlay {
+  padding: 10px;
+}
+
+.sk-select-container {
+  width: min(920px, 100%);
+  max-height: 94vh;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sk-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.sk-gem-pill {
+  background: #211b33;
+  border: 2px solid #c77dff;
+  color: #e0aaff;
+  font-size: 12px;
+  font-weight: bold;
+  padding: 4px 8px;
+}
+
+.sk-hero-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  max-height: 66vh;
+  padding: 2px;
+}
+
+.sk-hero-card {
+  position: relative;
+  cursor: pointer;
+  font-family: inherit;
+  background: #1a1628;
+  border: 2px solid #4e4568;
+  color: #f4f1de;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  transition: transform 90ms ease, border-color 90ms ease;
+}
+
+.sk-hero-card:hover {
+  transform: translateY(-2px);
+}
+
+.sk-hero-card.locked {
+  filter: brightness(0.72);
+  background: #14111f;
+}
+
+.sk-hero-card.selected {
+  background: #2b2342;
+  box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.35), inset 0 0 12px rgba(255, 209, 102, 0.16);
+}
+
+.sk-badge-new {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  background: #ff006e;
+  color: #fff;
+  font-size: 9px;
+  font-weight: bold;
+  padding: 1px 4px;
+}
+
+.sk-badge-selected {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: #ffd166;
+  color: #14111c;
+  font-size: 10px;
+  font-weight: bold;
+  width: 16px;
+  height: 16px;
+  line-height: 16px;
+}
+
+.sk-badge-lock {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  font-size: 11px;
+}
+
+.sk-portrait-canvas {
+  image-rendering: pixelated;
+  background: #120f1c;
+  border: 2px solid #352e4a;
+}
+
+.sk-card-name {
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 1.2;
+}
+
+.sk-card-stars {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 9px;
+}
+
+.sk-star-hp {
+  color: #ff6b6b;
+}
+
+.sk-star-arm {
+  color: #90e0ef;
+}
+
+.sk-card-status {
+  font-size: 10px;
+  font-weight: bold;
+  padding: 2px 6px;
+  margin-top: 2px;
+}
+
+.sk-card-status.unlocked {
+  color: #80ed99;
+  background: rgba(82, 183, 136, 0.15);
+}
+
+.sk-card-status.locked {
+  color: #c77dff;
+  background: rgba(199, 125, 255, 0.15);
+}
+
+.sk-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 7, 14, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  z-index: 60;
+  pointer-events: auto;
+}
+
+.sk-detail-modal,
+.sk-confirm-modal,
+.hub-modal-medium,
+.hub-modal-large,
+.hub-dialogue-box {
+  width: min(560px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hub-modal-large {
+  width: min(760px, 100%);
+}
+
+.sk-confirm-modal {
+  width: min(360px, 100%);
+  align-items: center;
+  text-align: center;
+}
+
+.sk-detail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.sk-detail-title-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.sk-detail-name {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.sk-detail-sub {
+  font-size: 11px;
+  color: #ffd166;
+}
+
+.sk-detail-desc {
+  font-size: 11px;
+  color: #d8d2e8;
+  margin-top: 3px;
+}
+
+.sk-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  background: #14111e;
+  border: 1px solid #3c3454;
+  padding: 6px;
+  text-align: center;
+  font-size: 11px;
+}
+
+.sk-stats-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sk-section-label {
+  font-size: 11px;
+  font-weight: bold;
+  color: #ffd166;
+  margin-bottom: 4px;
+}
+
+.sk-skins-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sk-skin-chip {
+  cursor: pointer;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  background: #1a1628;
+  border: 2px solid #4e4568;
+  color: #f4f1de;
+  text-align: left;
+}
+
+.sk-skin-chip.active {
+  background: #2b2342;
+}
+
+.sk-skin-name {
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.sk-skin-price {
+  font-size: 10px;
+  color: #c77dff;
+}
+
+.sk-toast {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #211b33;
+  border: 2px solid #ffd166;
+  color: #ffd166;
+  font-size: 12px;
+  font-weight: bold;
+  padding: 8px 14px;
+  z-index: 90;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+.sk-toast.visible {
+  opacity: 1;
+}
+
+/* Hub Top Dock & Modals */
+.hub-top-bar {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 30;
+}
+
+.hub-info-pill {
+  padding: 6px 10px;
+  font-size: 11px;
+  pointer-events: auto;
+}
+
+.hub-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.hub-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 44vh;
+  overflow-y: auto;
+}
+
+.hub-mode-card {
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  padding: 8px;
+  background: #1a1628;
+  border: 2px solid #4e4568;
+  color: #f4f1de;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hub-mode-card.active {
+  background: #2c2445;
+}
+
+.hub-mode-card.locked {
+  opacity: 0.65;
+}
+
+.hub-mode-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+}
+
+.hub-mode-reward {
+  font-size: 10px;
+  color: #ffd166;
+  background: rgba(255, 209, 102, 0.14);
+  padding: 1px 5px;
+}
+
+.hub-mode-rules {
+  font-size: 11px;
+  color: #d8d2e8;
+  line-height: 1.3;
+}
+
+.hub-mode-meta {
+  font-size: 10px;
+  color: #9ec5fe;
+}
+
+.hub-sub-box {
+  background: #14111f;
+  border: 1px solid #3c3454;
+  padding: 8px;
+}
+
+.hub-mod-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hub-npc-title {
+  font-size: 13px;
+  font-weight: bold;
+  color: #ffd166;
+}
+
+.hub-typewriter-text {
+  font-size: 13px;
+  line-height: 1.5;
+  min-height: 48px;
+  background: #14111e;
+  border: 1px solid #3e3556;
+  padding: 10px;
+  margin: 0;
+}
+
+.hub-pet-grid,
+.garden-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.hub-pet-card,
+.garden-plot-card {
+  background: #1a1628;
+  border: 2px solid #443d59;
+  padding: 8px;
+}
+
+.hub-pet-card.selected {
+  border-color: #ffd166;
+  background: #2a2240;
+}
+
+.hub-pet-top {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.hub-sprite-preview {
+  image-rendering: pixelated;
+  background: #120f1c;
+  border: 1px solid #3c3454;
+  flex-shrink: 0;
+}
+
+.garden-plot-title {
+  font-size: 12px;
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+
+.garden-seed-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* HUD Skill Cooldown Ring & Status Strip */
+.hud-status-strip {
+  font-size: 10px;
+  color: #ffd166;
+  margin-top: 2px;
+}
+
+.hud-skill-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-skill-ring {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid #ffd166;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: bold;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.hud-merge-btn {
+  animation: pulse-merge 1.1s infinite alternate;
+}
+
+@keyframes pulse-merge {
+  from {
+    box-shadow: 0 0 0 rgba(255, 190, 11, 0.2);
+  }
+  to {
+    box-shadow: 0 0 10px rgba(255, 190, 11, 0.8);
+  }
+}
+
+/* Portrait Mobile 360x640: 2 columns character select, clean Hub & Modals */
+@media (max-width: 520px) {
+  .sk-hero-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 62vh;
+  }
+  .sk-select-container {
+    padding: 10px;
+    gap: 8px;
+  }
+  .select-header h2 {
+    font-size: 14px;
+  }
+  .hub-mode-grid,
+  .hub-pet-grid,
+  .garden-grid,
+  .sk-skins-row {
+    grid-template-columns: 1fr;
+  }
+  .hub-top-bar {
+    top: 4px;
+    left: 4px;
+    right: 4px;
+  }
+  .hub-info-pill {
+    font-size: 10px;
+    padding: 4px 6px;
+    width: 100%;
+  }
+  .hub-quick-actions .pixel-btn.compact {
+    padding: 5px 6px;
+    font-size: 10px;
+  }
+  .sk-stats-grid {
+    font-size: 10px;
+  }
+}
+
+/* Landscape Mobile 640x360: 4 columns character select, compact non-overflowing modals */
+@media (max-height: 440px) and (max-width: 860px) {
+  .sk-hero-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-height: 54vh;
+    gap: 6px;
+  }
+  .sk-select-container {
+    padding: 8px;
+    gap: 6px;
+    max-height: 96vh;
+  }
+  .sk-hero-card {
+    padding: 5px 4px;
+  }
+  .sk-card-portrait {
+    width: 36px;
+    height: 36px;
+  }
+  .sk-card-name {
+    font-size: 10px;
+  }
+  .hub-top-bar {
+    top: 4px;
+    left: 4px;
+    right: 4px;
+    gap: 4px;
+  }
+  .hub-info-pill {
+    font-size: 9px;
+    padding: 3px 6px;
+  }
+  .hub-quick-actions .pixel-btn.compact {
+    padding: 4px 6px;
+    font-size: 9px;
+  }
+  .hub-mode-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 40vh;
   }
 }

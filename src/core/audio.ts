@@ -15,7 +15,16 @@ export type SoundEffect =
   | 'boss_roar'
   | 'buy'
   | 'ui_click'
-  | 'achievement';
+  | 'achievement'
+  | 'select_hero'
+  | 'unlock'
+  | 'enter_dungeon'
+  | 'pet_bark'
+  | 'mech_boom'
+  | 'weapon_merge'
+  | 'garden'
+  | 'trap'
+  | 'altar';
 
 export type BgmTrack = 'menu' | 'dungeon' | 'boss' | 'none';
 
@@ -391,6 +400,100 @@ export class AudioManager {
         osc.stop(now + 0.46);
         break;
       }
+      case 'select_hero': {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(660, now + 0.08);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.start(now);
+        osc.stop(now + 0.1);
+        break;
+      }
+      case 'unlock': {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(554.37, now + 0.07);
+        osc.frequency.setValueAtTime(659.25, now + 0.14);
+        osc.frequency.setValueAtTime(880, now + 0.21);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.start(now);
+        osc.stop(now + 0.38);
+        break;
+      }
+      case 'enter_dungeon': {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.22);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.start(now);
+        osc.stop(now + 0.26);
+        break;
+      }
+      case 'pet_bark': {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(720, now);
+        osc.frequency.exponentialRampToValueAtTime(980, now + 0.06);
+        gain.gain.setValueAtTime(0.065, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+        osc.start(now);
+        osc.stop(now + 0.08);
+        break;
+      }
+      case 'mech_boom': {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.exponentialRampToValueAtTime(28, now + 0.42);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+        osc.start(now);
+        osc.stop(now + 0.45);
+        break;
+      }
+      case 'weapon_merge': {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.setValueAtTime(510, now + 0.08);
+        osc.frequency.setValueAtTime(780, now + 0.16);
+        osc.frequency.setValueAtTime(1040, now + 0.24);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.start(now);
+        osc.stop(now + 0.4);
+        break;
+      }
+      case 'garden': {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.07);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.start(now);
+        osc.stop(now + 0.22);
+        break;
+      }
+      case 'trap': {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(200, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.1);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.start(now);
+        osc.stop(now + 0.12);
+        break;
+      }
+      case 'altar': {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(196, now);
+        osc.frequency.exponentialRampToValueAtTime(392, now + 0.24);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.start(now);
+        osc.stop(now + 0.28);
+        break;
+      }
       case 'ui_click': {
         osc.type = 'square';
         osc.frequency.setValueAtTime(600, now);
@@ -401,5 +504,42 @@ export class AudioManager {
         break;
       }
     }
+  }
+
+  public playSkillBehavior(behavior: string): void {
+    if (this.muted || this.volume <= 0.001) return;
+    if (!this.ctx) this.unlock();
+    if (!this.ctx || !this.sfxGain || this.ctx.state !== 'running') return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+
+    const freqMap: Record<string, [number, number, OscillatorType]> = {
+      dual: [440, 880, 'square'],
+      dash: [520, 260, 'triangle'],
+      orb: [360, 720, 'sine'],
+      stealth: [240, 140, 'sine'],
+      turret: [300, 480, 'square'],
+      throw: [280, 180, 'triangle'],
+      summon: [180, 420, 'sawtooth'],
+      shield: [523.25, 783.99, 'triangle'],
+      heal: [587.33, 1046.5, 'sine'],
+      root: [220, 330, 'triangle'],
+      rage: [160, 340, 'sawtooth'],
+      shout: [660, 440, 'sine'],
+      quake: [260, 620, 'sawtooth'],
+      storm: [480, 960, 'triangle']
+    };
+    const [f1, f2, type] = freqMap[behavior] ?? [330, 680, 'triangle'];
+    osc.type = type;
+    osc.frequency.setValueAtTime(f1, now);
+    osc.frequency.exponentialRampToValueAtTime(f2, now + 0.16);
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.start(now);
+    osc.stop(now + 0.19);
   }
 }

@@ -1,8 +1,19 @@
 import type { AudioManager } from '../core/audio';
 import { ACHIEVEMENTS, UPGRADES, type SaveManager } from '../core/save';
 import type { Scene } from '../core/types';
+import {
+  BOSSES,
+  CHARACTERS,
+  ENEMIES,
+  GAME_MODES,
+  PETS,
+  WEAPONS,
+  getRarityColor,
+  getRarityLabelVi
+} from '../data';
 
-type MenuTab = 'main' | 'upgrades' | 'leaderboard' | 'achievements';
+type MenuTab = 'main' | 'upgrades' | 'leaderboard' | 'achievements' | 'codex';
+type CodexTab = 'weapons' | 'enemies' | 'bosses' | 'pets';
 
 export class MenuScene implements Scene {
   private readonly uiRoot: HTMLElement;
@@ -11,6 +22,7 @@ export class MenuScene implements Scene {
   private readonly onPlaySelect: () => void;
 
   private activeTab: MenuTab = 'main';
+  private codexTab: CodexTab = 'weapons';
   private confirmResetArmed = false;
   private bgTime = 0;
 
@@ -35,6 +47,95 @@ export class MenuScene implements Scene {
 
   public exit(): void {
     this.uiRoot.innerHTML = '';
+  }
+
+  private renderCodexContent(): string {
+    const c = this.save.data.codex;
+    let rows = '';
+
+    if (this.codexTab === 'weapons') {
+      rows = WEAPONS.map((w) => {
+        const seen = c.weapons.includes(w.id);
+        const col = getRarityColor(w.rarity);
+        return `
+          <div class="ach-row ${seen ? 'unlocked' : ''}">
+            <div>
+              <div class="upgrade-name" style="color:${seen ? col : '#6c6486'}">${seen ? w.name : '???'}</div>
+              <div class="upgrade-desc">${
+                seen
+                  ? `${getRarityLabelVi(w.rarity)} · ${w.weaponClass.toUpperCase()} · DMG ${w.damage} · NL ${w.energy} · ${w.description}`
+                  : 'Chưa từng nhặt trong hầm ngục'
+              }</div>
+            </div>
+            <span class="ach-progress" style="color:${seen ? col : '#6c6486'}">${seen ? 'ĐÃ GẶP' : 'CHƯA'}</span>
+          </div>
+        `;
+      }).join('');
+    } else if (this.codexTab === 'enemies') {
+      rows = ENEMIES.map((e) => {
+        const seen = c.enemies.includes(e.id);
+        return `
+          <div class="ach-row ${seen ? 'unlocked' : ''}">
+            <div>
+              <div class="upgrade-name" style="color:${seen ? '#ff8fa3' : '#6c6486'}">${seen ? e.name : '???'}</div>
+              <div class="upgrade-desc">${
+                seen
+                  ? `HP ${e.maxHp} · DMG ${e.attackDamage} · Hành vi: ${e.behavior} · Tầng ${e.minFloor ?? 1}+`
+                  : 'Chưa từng chạm trán'
+              }</div>
+            </div>
+            <span class="ach-progress">${seen ? 'ĐÃ GẶP' : 'CHƯA'}</span>
+          </div>
+        `;
+      }).join('');
+    } else if (this.codexTab === 'bosses') {
+      rows = BOSSES.map((b) => {
+        const seen = c.bosses.includes(b.id);
+        return `
+          <div class="ach-row ${seen ? 'unlocked' : ''}">
+            <div>
+              <div class="upgrade-name" style="color:${seen ? b.accentColor : '#6c6486'}">${seen ? b.name : '???'}</div>
+              <div class="upgrade-desc">${
+                seen
+                  ? `${b.biome} · HP ${b.maxHp} · ${b.description}`
+                  : 'Boss ẩn trong các tầng sâu'
+              }</div>
+            </div>
+            <span class="ach-progress">${seen ? 'ĐÃ GẶP' : 'CHƯA'}</span>
+          </div>
+        `;
+      }).join('');
+    } else {
+      rows = PETS.map((p) => {
+        const seen = c.pets.includes(p.id) || this.save.isPetUnlocked(p.id);
+        return `
+          <div class="ach-row ${seen ? 'unlocked' : ''}">
+            <div>
+              <div class="upgrade-name" style="color:${seen ? '#80ed99' : '#6c6486'}">${seen ? p.name : '???'}</div>
+              <div class="upgrade-desc">${
+                seen
+                  ? `HP ${p.hp} · DMG ${p.damage} · Hành vi: ${p.behavior} · Nội tại: ${p.passive}`
+                  : `Mở khóa trong Sảnh (${p.price} GEM)`
+              }</div>
+            </div>
+            <span class="ach-progress">${seen ? 'ĐÃ CÓ' : 'CHƯA'}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    return `
+      <div class="codex-tabs-row">
+        <button class="pixel-btn compact ${this.codexTab === 'weapons' ? 'primary' : ''}" data-codex-tab="weapons" type="button">Vũ khí (${c.weapons.length}/${WEAPONS.length})</button>
+        <button class="pixel-btn compact ${this.codexTab === 'enemies' ? 'primary' : ''}" data-codex-tab="enemies" type="button">Quái (${c.enemies.length}/${ENEMIES.length})</button>
+        <button class="pixel-btn compact ${this.codexTab === 'bosses' ? 'primary' : ''}" data-codex-tab="bosses" type="button">Boss (${c.bosses.length}/${BOSSES.length})</button>
+        <button class="pixel-btn compact ${this.codexTab === 'pets' ? 'primary' : ''}" data-codex-tab="pets" type="button">Pet (${this.save.data.unlockedPets.length}/${PETS.length})</button>
+      </div>
+      <div class="upgrade-list">${rows}</div>
+      <div class="menu-actions">
+        <button class="pixel-btn" id="btn-menu-back" type="button">Quay lại Menu</button>
+      </div>
+    `;
   }
 
   private renderSubContent(): string {
@@ -81,7 +182,7 @@ export class MenuScene implements Scene {
               <div class="lb-row">
                 <span class="lb-rank">#${idx + 1}</span>
                 <div class="lb-main">
-                  <div><strong>${entry.heroName}</strong> ${entry.victory ? '🏆' : ''}</div>
+                  <div><strong>${entry.heroName}</strong> ${entry.modeName ? `[${entry.modeName}]` : ''} ${entry.victory ? '🏆' : ''}</div>
                   <div class="lb-meta">Tầng ${entry.floor} · ${entry.kills} quái · Combo x${entry.maxCombo} · ${entry.date}</div>
                 </div>
                 <span class="lb-score">${entry.score.toLocaleString('vi-VN')}</span>
@@ -126,6 +227,10 @@ export class MenuScene implements Scene {
       `;
     }
 
+    if (this.activeTab === 'codex') {
+      return this.renderCodexContent();
+    }
+
     const volPct = Math.round(this.audio.getVolume() * 100);
     return `
       <div class="menu-actions">
@@ -134,17 +239,21 @@ export class MenuScene implements Scene {
         <div class="menu-tabs-row">
           <button class="pixel-btn compact" id="btn-menu-lb" type="button">BXH TOP 5</button>
           <button class="pixel-btn compact" id="btn-menu-ach" type="button">THÀNH TỰU (${s.unlockedAchievements.length}/${ACHIEVEMENTS.length})</button>
+          <button class="pixel-btn compact" id="btn-menu-codex" type="button">CODEX</button>
         </div>
         <div class="audio-control-row">
           <button class="pixel-btn compact" id="btn-menu-mute" type="button">${this.audio.isMuted() ? 'ÂM: TẮT' : 'ÂM: BẬT'}</button>
           <input class="audio-volume-slider" id="menu-volume-slider" type="range" min="0" max="100" value="${volPct}" />
           <span id="menu-volume-label">${volPct}%</span>
         </div>
-        <button class="pixel-btn compact danger" id="btn-menu-reset" type="button">
-          ${this.confirmResetArmed ? 'BẤM LẦN NỮA ĐỂ XÓA TOÀN BỘ SAVE!' : 'XÓA DỮ LIỆU SAVE'}
-        </button>
+        <div class="menu-tabs-row">
+          <button class="pixel-btn compact" id="btn-menu-defaults" type="button">RESET MẶC ĐỊNH</button>
+          <button class="pixel-btn compact danger" id="btn-menu-reset" type="button">
+            ${this.confirmResetArmed ? 'BẤM LẦN 2 ĐỂ XÓA SAVE!' : 'XÓA SAVE'}
+          </button>
+        </div>
       </div>
-      <p class="menu-foot">6 Nhân vật · 28 Vũ khí · 10 Quái · 3 Boss (3 Phase) · Cuộn chuột đổi vũ khí</p>
+      <p class="menu-foot">${CHARACTERS.length} Nhân vật · ${WEAPONS.length} Vũ khí · ${PETS.length} Pet · ${GAME_MODES.length} Chế độ · ${BOSSES.length} Boss · Cuộn chuột đổi vũ khí</p>
     `;
   }
 
@@ -153,12 +262,12 @@ export class MenuScene implements Scene {
     this.uiRoot.innerHTML = `
       <div class="screen-overlay">
         <div class="hud-panel menu-container">
-          <div class="menu-badge">PIXEL ROGUELIKE DUNGEON SHOOTER</div>
+          <div class="menu-badge">SOUL KNIGHT EDITION · SAVE v${s.version}</div>
           <h1 class="menu-title">SOUL DUNGEON</h1>
           <div class="menu-stats">
-            <span style="color:#c77dff">GEM: ${s.gems}</span> ·
+            <span style="color:#c77dff">💎 ${s.gems} GEM</span> ·
             <span style="color:#ffd166">Kỷ lục: ${s.bestScore.toLocaleString('vi-VN')}</span> ·
-            <span style="color:#80ed99">Quái diệt: ${s.totalKills}</span>
+            <span style="color:#80ed99">Quái: ${s.totalKills}</span>
           </div>
           ${this.renderSubContent()}
         </div>
@@ -195,6 +304,24 @@ export class MenuScene implements Scene {
       this.renderUi();
     });
 
+    this.uiRoot.querySelector('#btn-menu-codex')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.audio.play('ui_click');
+      this.confirmResetArmed = false;
+      this.activeTab = 'codex';
+      this.renderUi();
+    });
+
+    this.uiRoot.querySelectorAll<HTMLButtonElement>('[data-codex-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.codexTab as CodexTab;
+        if (!t) return;
+        this.codexTab = t;
+        this.audio.play('ui_click');
+        this.renderUi();
+      });
+    });
+
     this.uiRoot.querySelector('#btn-menu-back')?.addEventListener('click', () => {
       this.audio.play('ui_click');
       this.activeTab = 'main';
@@ -220,6 +347,15 @@ export class MenuScene implements Scene {
       if (volLabel) volLabel.textContent = `${Math.round(vol * 100)}%`;
       const muteBtn = this.uiRoot.querySelector<HTMLButtonElement>('#btn-menu-mute');
       if (muteBtn) muteBtn.textContent = this.audio.isMuted() ? 'ÂM: TẮT' : 'ÂM: BẬT';
+    });
+
+    this.uiRoot.querySelector('#btn-menu-defaults')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.save.resetToDefaults();
+      this.audio.setVolume(this.save.data.audioVolume);
+      this.audio.setMuted(this.save.data.audioMuted);
+      this.audio.play('ui_click');
+      this.renderUi();
     });
 
     this.uiRoot.querySelector('#btn-menu-reset')?.addEventListener('click', () => {
@@ -268,7 +404,6 @@ export function renderAnimatedDungeonBackdrop(
   ctx.fillStyle = '#0d0c14';
   ctx.fillRect(0, 0, viewWidth, viewHeight);
 
-  // Subtle moving pixel dungeon brick grid
   const step = 48;
   const shiftX = Math.floor((time * 12) % step);
   const shiftY = Math.floor((time * 8) % step);
@@ -288,7 +423,6 @@ export function renderAnimatedDungeonBackdrop(
     ctx.stroke();
   }
 
-  // Floating pixel embers
   for (let i = 0; i < 24; i++) {
     const px = ((i * 137 + time * (16 + (i % 5) * 6)) % viewWidth + viewWidth) % viewWidth;
     const py =

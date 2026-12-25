@@ -1,8 +1,10 @@
 import { SeededRandom } from '../core/random';
 import type { Direction, DoorMask, RoomKind } from '../core/types';
+import type { GameMode } from '../data/modes';
 import type { Pickup } from '../entities/pickup';
 import {
   createShopInventory,
+  type AltarProp,
   type ShopItem,
   type StatueProp,
   type VendingProp
@@ -14,6 +16,20 @@ export interface ChestProp {
   x: number;
   y: number;
   opened: boolean;
+  isChoiceChest?: boolean;
+}
+
+export interface SecretWallProp {
+  dir: Direction;
+  targetCol: number;
+  targetRow: number;
+  broken: boolean;
+  hp: number;
+}
+
+export interface SpikeTrap {
+  x: number;
+  y: number;
 }
 
 export interface RoomNode {
@@ -29,6 +45,9 @@ export interface RoomNode {
   chest: ChestProp | null;
   vending: VendingProp | null;
   statue: StatueProp | null;
+  altar: AltarProp | null;
+  traps: SpikeTrap[];
+  secretWall: SecretWallProp | null;
   shopItems: ShopItem[];
   hasPortal: boolean;
 }
@@ -51,45 +70,101 @@ const DIRS: Array<{ dir: Direction; opp: Direction; dc: number; dr: number }> = 
   { dir: 'w', opp: 'e', dc: -1, dr: 0 }
 ];
 
-/**
- * Generates a deterministic 5x5 dungeon floor from `seed` and `floor`:
- * 4-6 normal/special rooms (Start, Combat, Shop, Chest) + 1 Boss room (5-7 rooms total).
- */
-export function generateDungeonFloor(floor: number, seed: number): DungeonFloorMap {
-  const rng = new SeededRandom((seed ^ Math.imul(floor, 2654435761)) >>> 0);
+function makeBaseNode(col: number, row: number, kind: RoomKind, layoutVariant: number): RoomNode {
+  return {
+    col,
+    row,
+    kind,
+    doors: { n: false, s: false, e: false, w: false },
+    layoutVariant,
+    visited: false,
+    revealed: false,
+    cleared:
+      kind === 'start' ||
+      kind === 'chest' ||
+      kind === 'shop' ||
+      kind === 'statue' ||
+      kind === 'secret',
+    pickups: [],
+    chest: null,
+    vending: null,
+    statue: null,
+    altar: null,
+    traps: [],
+    secretWall: null,
+    shopItems: [],
+    hasPortal: false
+  };
+}
 
+export function generateDungeonFloor(
+  floor: number,
+  seed: number,
+  mode?: GameMode,
+  shopPriceMult = 1
+): DungeonFloorMap {
+  const rng = new SeededRandom((seed ^ Math.imul(floor, 2654435761)) >>> 0);
   const grid: (RoomNode | null)[][] = Array.from({ length: GRID_SIZE }, () =>
     Array.from({ length: GRID_SIZE }, () => null)
   );
 
   const startCol = 2;
   const startRow = 2;
-  // 4-6 normal/special rooms + 1 boss room = 5-7 rooms total (scales gently by floor)
+
+  // Mode: Trial (1 single 3-wave room)
+  if (mode?.id === 'trial') {
+    const trialNode = makeBaseNode(startCol, startRow, 'trial', 0);
+    trialNode.visited = true;
+    trialNode.revealed = true;
+    trialNode.cleared = false;
+    grid[startRow][startCol] = trialNode;
+    return {
+      seed,
+      floor,
+      grid,
+      startCol,
+      startRow,
+      bossCol: startCol,
+      bossRow: startRow,
+      totalRooms: 1
+    };
+  }
+
+  // Mode: Boss Rush (Start + Boss directly north)
+  if (mode?.bossOnly) {
+    const startNode = makeBaseNode(startCol, startRow, 'start', 0);
+    startNode.visited = true;
+    startNode.revealed = true;
+    startNode.doors.n = true;
+    startNode.chest = { x: 152, y: 80, opened: false, isChoiceChest: true };
+    grid[startRow][startCol] = startNode;
+
+    const bossNode = makeBaseNode(startCol, startRow - 1, 'boss', 0);
+    bossNode.doors.s = true;
+    bossNode.revealed = true;
+    bossNode.cleared = false;
+    grid[startRow - 1][startCol] = bossNode;
+
+    return {
+      seed,
+      floor,
+      grid,
+      startCol,
+      startRow,
+      bossCol: bossNode.col,
+      bossRow: bossNode.row,
+      totalRooms: 2
+    };
+  }
+
+  // Standard 5x5 generation: 4-6 rooms + 1 Boss/Exit room + optional Secret Room behind Cracked Wall
   const nonBossRooms = Math.min(6, 4 + Math.min(2, floor - 1) + (rng.next() < 0.5 ? 1 : 0));
   const targetCount = Math.min(7, nonBossRooms + 1);
 
-  const createNode = (col: number, row: number, kind: RoomKind): RoomNode => ({
-    col,
-    row,
-    kind,
-    doors: { n: false, s: false, e: false, w: false },
-    layoutVariant: rng.int(0, 4),
-    visited: false,
-    revealed: false,
-    cleared: kind === 'start' || kind === 'chest' || kind === 'shop' || kind === 'statue',
-    pickups: [],
-    chest: null,
-    vending: null,
-    statue: null,
-    shopItems: [],
-    hasPortal: false
-  });
-
   const nodes: RoomNode[] = [];
-  const startNode = createNode(startCol, startRow, 'start');
+  const startNode = makeBaseNode(startCol, startRow, 'start', 0);
   startNode.visited = true;
   startNode.revealed = true;
-  startNode.layoutVariant = 0;
   grid[startRow][startCol] = startNode;
   nodes.push(startNode);
 
@@ -97,9 +172,7 @@ export function generateDungeonFloor(floor: number, seed: number): DungeonFloorM
   while (nodes.length < targetCount && safety < 220) {
     safety++;
     const base =
-      rng.next() < 0.65
-        ? nodes[nodes.length - 1]
-        : nodes[rng.int(0, nodes.length)];
+      rng.next() < 0.65 ? nodes[nodes.length - 1] : nodes[rng.int(0, nodes.length)];
 
     const shuffled = rng.shuffle(DIRS);
     for (const d of shuffled) {
@@ -118,14 +191,13 @@ export function generateDungeonFloor(floor: number, seed: number): DungeonFloorM
       }
       if (adjCount > 2 && rng.next() < 0.75) continue;
 
-      const nextNode = createNode(nc, nr, 'combat');
+      const nextNode = makeBaseNode(nc, nr, 'combat', rng.int(0, 4));
       grid[nr][nc] = nextNode;
       nodes.push(nextNode);
       break;
     }
   }
 
-  // Link adjacent rooms
   for (const node of nodes) {
     for (const d of DIRS) {
       const nc = node.col + d.dc;
@@ -136,7 +208,7 @@ export function generateDungeonFloor(floor: number, seed: number): DungeonFloorM
     }
   }
 
-  // BFS distance from start -> farthest room becomes Biome Boss room
+  // BFS distance -> farthest room becomes Boss room (or End Portal Boss room)
   const distMap = new Map<RoomNode, number>();
   const queue: RoomNode[] = [startNode];
   distMap.set(startNode, 0);
@@ -161,11 +233,15 @@ export function generateDungeonFloor(floor: number, seed: number): DungeonFloorM
       bossNode = node;
     }
   }
-  bossNode.kind = 'boss';
+
+  const isBossFloor = !mode || mode.bossEvery <= 1 || floor % mode.bossEvery === 0;
+  bossNode.kind = isBossFloor ? 'boss' : 'combat';
   bossNode.cleared = false;
   bossNode.layoutVariant = 0;
+  // Mark portal flag to spawn after clearing this final room even on non-boss floors
+  bossNode.hasPortal = true;
 
-  // Assign Shop room mid-floor & Chest room (on 6-7 room floors)
+  // Assign Special Rooms: Shop, Chest (1-of-3), optional Trial/Altar & Spike Traps
   const specialsPool = nodes
     .filter((n) => n !== startNode && n !== bossNode)
     .sort((a, b) => {
@@ -181,15 +257,59 @@ export function generateDungeonFloor(floor: number, seed: number): DungeonFloorM
     shopNode.kind = 'shop';
     shopNode.cleared = true;
     shopNode.layoutVariant = -1;
-    shopNode.shopItems = createShopInventory(floor, [], () => rng.next());
+    shopNode.shopItems = createShopInventory(floor, [], () => rng.next(), shopPriceMult);
   }
 
-  if (specialsPool.length > 2) {
+  if (specialsPool.length > 0) {
     const chestNode = specialsPool.shift()!;
     chestNode.kind = 'chest';
     chestNode.cleared = true;
     chestNode.layoutVariant = 0;
-    chestNode.chest = { x: 152, y: 104, opened: false };
+    chestNode.chest = { x: 152, y: 104, opened: false, isChoiceChest: true };
+  }
+
+  // Add Blood Altar + Spike traps to remaining combat rooms
+  for (let i = 0; i < specialsPool.length; i++) {
+    const n = specialsPool[i];
+    if (i === 0 && rng.next() < 0.75) {
+      n.altar = { x: 152, y: 64, used: false };
+    }
+    if (rng.next() < 0.65) {
+      n.traps = [
+        { x: 104, y: 104 },
+        { x: 200, y: 104 }
+      ];
+    }
+  }
+
+  // Try to attach a Secret Room behind a breakable Cracked Wall from a non-boss room
+  for (const host of nodes) {
+    if (host === bossNode) continue;
+    let attached = false;
+    for (const d of rng.shuffle(DIRS)) {
+      if (host.doors[d.dir]) continue;
+      const sc = host.col + d.dc;
+      const sr = host.row + d.dr;
+      if (sc < 0 || sc >= GRID_SIZE || sr < 0 || sr >= GRID_SIZE) continue;
+      if (grid[sr][sc] !== null) continue;
+
+      const secretNode = makeBaseNode(sc, sr, 'secret', -1);
+      secretNode.doors[d.opp] = true;
+      secretNode.chest = { x: 120, y: 104, opened: false, isChoiceChest: true };
+      secretNode.altar = { x: 184, y: 104, used: false };
+      grid[sr][sc] = secretNode;
+      host.secretWall = {
+        dir: d.dir,
+        targetCol: sc,
+        targetRow: sr,
+        broken: false,
+        hp: 12
+      };
+      nodes.push(secretNode);
+      attached = true;
+      break;
+    }
+    if (attached) break;
   }
 
   revealNeighbors(grid, startCol, startRow);

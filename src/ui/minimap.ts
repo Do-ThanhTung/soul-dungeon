@@ -65,6 +65,10 @@ export class MinimapRenderer {
           fill = '#4cc9f0';
         } else if (node.kind === 'statue') {
           fill = '#c77dff';
+        } else if (node.kind === 'secret') {
+          fill = '#ffbe0b';
+        } else if (node.kind === 'trial') {
+          fill = '#ff006e';
         } else if (node.visited && node.cleared) {
           fill = '#52b788';
         } else if (node.visited) {
@@ -87,6 +91,10 @@ export class MinimapRenderer {
           ctx.fillText('$', x + cellSize / 2, y + cellSize / 2 + 1);
         } else if (node.kind === 'shop') {
           ctx.fillText('S', x + cellSize / 2, y + cellSize / 2 + 1);
+        } else if (node.kind === 'secret') {
+          ctx.fillText('?', x + cellSize / 2, y + cellSize / 2 + 1);
+        } else if (node.kind === 'trial') {
+          ctx.fillText('!', x + cellSize / 2, y + cellSize / 2 + 1);
         } else if (node.kind === 'start') {
           ctx.fillText('H', x + cellSize / 2, y + cellSize / 2 + 1);
         } else if (isCurrent) {

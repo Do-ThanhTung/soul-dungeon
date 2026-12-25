@@ -1,5 +1,11 @@
 import type { AssetManager } from '../core/assets';
 import type { BuffConfig, CharacterConfig, Vec2, WeaponConfig } from '../core/types';
+import {
+  canMergeWeapons,
+  mergeWeapons,
+  type MechConfig,
+  type MountConfig
+} from '../data';
 import type { BulletPool } from './bullet';
 
 export interface MeleeSlash {
@@ -14,13 +20,36 @@ export interface MeleeSlash {
   freezeDuration: number;
   chainLightning: number;
   chainRange: number;
+  poisonDps: number;
+  poisonDuration: number;
+  burnDps: number;
+  burnDuration: number;
+  stunDuration: number;
+  lifesteal: number;
+  isCrit: boolean;
   color: string;
   life: number;
   maxLife: number;
 }
 
+export interface SkillUseResult {
+  used: boolean;
+  label: string;
+  color: string;
+  behavior: string;
+  spawnTurrets?: number;
+  spawnSkeletons?: number;
+  spawnFlasks?: number;
+  spawnOrbs?: { count: number; deflectBullets: boolean; color: string; duration: number };
+  spawnBats?: number;
+  rootEnemies?: { radius: number; duration: number; damage: number };
+  clearBulletsRadius?: number;
+  vSlashWaves?: number;
+}
+
 export class Player {
   public readonly config: CharacterConfig;
+  public readonly skinSpriteKey: string;
 
   public x: number;
   public y: number;
@@ -40,12 +69,19 @@ export class Player {
 
   public coins = 0;
   public gems = 0;
+  public keys = 1;
   public hpPotions = 1;
   public energyPotions = 1;
 
   public weapons: WeaponConfig[];
   public activeWeaponIndex = 0;
   public buffs: BuffConfig[] = [];
+
+  // Mech & Mount support
+  public mech: MechConfig | null = null;
+  public mechHp = 0;
+  public mechMaxHp = 0;
+  public mount: MountConfig | null = null;
 
   public aimAngle = 0;
   public facingLeft = false;
@@ -55,8 +91,10 @@ export class Player {
   public muzzleFlashTimer = 0;
   public activeSlash: MeleeSlash | null = null;
   private swingFlip = 1;
+  private elementIndex = 0;
 
   public skillCooldown = 0;
+  public skillMaxCooldown = 1;
   public skillActiveTimer = 0;
 
   public invulnTimer = 0;
@@ -64,25 +102,44 @@ export class Player {
   public timeSinceDamaged = 99;
   private armorRegenAccum = 0;
 
-  // Stat multipliers for Step 3 buffs & Step 4 hero skills
+  // Multipliers & Modifiers
   public damageBonus = 0;
+  public damagePercentBonus = 0;
+  public meleeDamageMult = 1;
   public fireRateMult = 1;
   public speedMult = 1;
+  public energyCostMult = 1;
   public armorRegenMult = 1;
   public energyRegenRate = 0;
+  public bonusPierce = 0;
+  public extraDamageTaken = 0;
   public vampiricLevel = 0;
   public vampiricKillCounter = 0;
 
+  // 16-Hero Active Skill States
+  public isDualWield = false;
+  public isStealthed = false;
+  public isRaging = false;
+  public isFocusSlow = false;
+  public isHolyShield = false;
+  public isWolfForm = false;
+  public dashTimer = 0;
+  public dashVx = 0;
+  public dashVy = 0;
+
   private walkAnimTime = 0;
+  private idleTime = 0;
   private isMoving = false;
 
   constructor(
     config: CharacterConfig,
     startingWeapon: WeaponConfig,
     x: number,
-    y: number
+    y: number,
+    skinSpriteKey?: string
   ) {
     this.config = config;
+    this.skinSpriteKey = skinSpriteKey || config.spriteKey;
     this.x = x;
     this.y = y;
     this.radius = config.radius;
@@ -93,8 +150,22 @@ export class Player {
     this.armor = config.maxArmor;
     this.maxEnergy = config.maxEnergy;
     this.energy = config.maxEnergy;
+    this.skillMaxCooldown = config.skill.cooldown;
 
     this.weapons = [startingWeapon];
+  }
+
+  public equipMech(mech: MechConfig): void {
+    this.mech = mech;
+    this.mechMaxHp = mech.hp;
+    this.mechHp = mech.hp;
+    this.mount = null;
+  }
+
+  public equipMount(mount: MountConfig): void {
+    this.mount = mount;
+    this.mech = null;
+    this.mechHp = 0;
   }
 
   public get activeWeapon(): WeaponConfig {
@@ -103,6 +174,19 @@ export class Player {
 
   public get isAlive(): boolean {
     return this.hp > 0;
+  }
+
+  public canMergeHeldWeapons(): boolean {
+    return this.weapons.length === 2 && canMergeWeapons(this.weapons[0], this.weapons[1]);
+  }
+
+  public mergeHeldWeapons(): WeaponConfig | null {
+    if (!this.canMergeHeldWeapons()) return null;
+    const upgraded = mergeWeapons(this.weapons[0], this.weapons[1]);
+    if (!upgraded) return null;
+    this.weapons = [upgraded];
+    this.activeWeaponIndex = 0;
+    return upgraded;
   }
 
   public swapWeapon(): boolean {
@@ -121,10 +205,6 @@ export class Player {
     return true;
   }
 
-  /**
-   * Equips a picked-up weapon into an empty slot (up to 2 weapons),
-   * or swaps it with the currently active weapon and returns the dropped weapon.
-   */
   public pickupWeapon(newWeapon: WeaponConfig): WeaponConfig | null {
     if (this.weapons.length < 2) {
       this.weapons.push(newWeapon);
@@ -150,172 +230,447 @@ export class Player {
     return true;
   }
 
-  public isStealthed = false;
-  public isRaging = false;
-  public dashTimer = 0;
-  public dashVx = 0;
-  public dashVy = 0;
-
-  public tryUseSkill(
-    moveInput: Vec2,
-    bullets: BulletPool
-  ): { used: boolean; label: string; color: string; spawnTurret?: boolean } {
+  public tryUseSkill(moveInput: Vec2, bullets: BulletPool): SkillUseResult {
     const skill = this.config.skill;
-    if (this.skillCooldown > 0) return { used: false, label: '', color: '' };
-    if (this.energy < skill.energyCost) return { used: false, label: '', color: '' };
+    const cost = Math.max(1, Math.round(skill.energyCost * this.energyCostMult));
+    if (this.skillCooldown > 0 || this.energy < cost) {
+      return { used: false, label: '', color: '', behavior: skill.behavior };
+    }
 
-    this.energy -= skill.energyCost;
+    this.energy -= cost;
     this.skillCooldown = skill.cooldown;
+    this.skillMaxCooldown = skill.cooldown;
     this.skillActiveTimer = skill.duration;
 
     switch (skill.id) {
-      case 'temp_shield': {
-        this.tempArmor = skill.bonusArmor ?? 4;
-        return { used: true, label: `+${this.tempArmor} GIÁP`, color: '#ffd166' };
+      case 'dual_wield': {
+        this.isDualWield = true;
+        return { used: true, label: 'SONG SÚNG!', color: skill.color, behavior: skill.behavior };
       }
-      case 'dash': {
+      case 'dodge_roll': {
         const len = Math.hypot(moveInput.x, moveInput.y);
         const dx = len > 0.1 ? moveInput.x / len : Math.cos(this.aimAngle);
         const dy = len > 0.1 ? moveInput.y / len : Math.sin(this.aimAngle);
-        const spd = skill.dashSpeed ?? 290;
+        const spd = skill.params?.dashSpeed ?? 310;
         this.dashVx = dx * spd;
         this.dashVy = dy * spd;
         this.dashTimer = skill.duration;
-        this.invulnTimer = Math.max(this.invulnTimer, skill.duration + 0.2);
-        return { used: true, label: 'DASH!', color: '#80ed99' };
+        this.invulnTimer = Math.max(this.invulnTimer, skill.duration + 0.12);
+        return { used: true, label: 'LỘN NÉ!', color: skill.color, behavior: skill.behavior };
       }
-      case 'arcane_nova': {
-        const count = 10;
+      case 'arcane_orbs': {
+        return {
+          used: true,
+          label: '3 CẦU PHÉP!',
+          color: skill.color,
+          behavior: skill.behavior,
+          spawnOrbs: { count: 3, deflectBullets: false, color: '#c77dff', duration: skill.duration }
+        };
+      }
+      case 'elf_focus': {
+        this.isFocusSlow = true;
+        return { used: true, label: 'TẬP TRUNG x2 CRIT!', color: skill.color, behavior: skill.behavior };
+      }
+      case 'gas_grenade': {
+        return {
+          used: true,
+          label: '3 BÌNH ĐỘC NỔ!',
+          color: skill.color,
+          behavior: skill.behavior,
+          spawnFlasks: skill.params?.flaskCount ?? 3
+        };
+      }
+      case 'twin_turret': {
+        return {
+          used: true,
+          label: 'ĐẶT 2 THÁP SÚNG!',
+          color: skill.color,
+          behavior: skill.behavior,
+          spawnTurrets: skill.params?.turretCount ?? 2
+        };
+      }
+      case 'dark_blade': {
+        this.isStealthed = true;
+        const dx = Math.cos(this.aimAngle);
+        const dy = Math.sin(this.aimAngle);
+        this.dashVx = dx * (skill.params?.dashSpeed ?? 240);
+        this.dashVy = dy * (skill.params?.dashSpeed ?? 240);
+        this.dashTimer = 0.25;
+        this.invulnTimer = Math.max(this.invulnTimer, 0.4);
+        return { used: true, label: 'ẨN THÂN x2 CRIT!', color: skill.color, behavior: skill.behavior };
+      }
+      case 'pray_heal': {
+        const heal = skill.params?.healAmount ?? 3;
+        this.hp = Math.min(this.maxHp, this.hp + heal);
+        return {
+          used: true,
+          label: `+${heal} HP & THANH TẨY!`,
+          color: skill.color,
+          behavior: skill.behavior,
+          clearBulletsRadius: 110
+        };
+      }
+      case 'bat_swarm': {
+        const count = skill.params?.waveCount ?? 8;
         for (let i = 0; i < count; i++) {
-          const angle = (i / count) * Math.PI * 2;
+          const ang = this.aimAngle + ((i / (count - 1)) - 0.5) * 1.4;
           bullets.spawn({
-            x: this.x + Math.cos(angle) * 8,
-            y: this.y + Math.sin(angle) * 8,
-            angle,
-            speed: 190,
-            radius: 3,
-            damage: 7 + this.damageBonus,
-            knockback: 55,
-            life: 1.5,
-            color: '#c77dff',
+            x: this.x + Math.cos(ang) * 8,
+            y: this.y + Math.sin(ang) * 8,
+            angle: ang,
+            speed: 195,
+            radius: 3.2,
+            damage: 6 + this.damageBonus,
+            knockback: 35,
+            life: 1.9,
+            color: '#e63946',
             owner: 'player',
-            homing: 7.5
+            homing: 8.5,
+            isBatHeal: true
           });
         }
-        return { used: true, label: 'ARCANE STORM!', color: '#c77dff' };
+        return { used: true, label: 'ĐÀN DƠI HÚT MÁU!', color: skill.color, behavior: skill.behavior, spawnBats: count };
       }
-      case 'stealth': {
-        this.isStealthed = true;
-        return { used: true, label: 'TÀNG HÌNH!', color: '#a2d2ff' };
+      case 'holy_shield': {
+        this.isHolyShield = true;
+        this.invulnTimer = Math.max(this.invulnTimer, skill.duration);
+        this.tempArmor = Math.max(this.tempArmor, skill.params?.bonusArmor ?? 6);
+        return {
+          used: true,
+          label: 'KHIÊN THÁNH 2s!',
+          color: skill.color,
+          behavior: skill.behavior,
+          clearBulletsRadius: 48
+        };
       }
-      case 'turret': {
-        return { used: true, label: 'ĐẶT TURRET!', color: '#ff9f1c', spawnTurret: true };
-      }
-      case 'rage': {
+      case 'blood_rage': {
+        if (this.hp > 1) {
+          this.hp -= skill.params?.hpCost ?? 1;
+        }
         this.isRaging = true;
-        return { used: true, label: 'CUỒNG NỘ!', color: '#ef476f' };
+        this.invulnTimer = Math.max(this.invulnTimer, skill.duration);
+        return { used: true, label: 'NỘ x2 DMG & BẤT TỬ!', color: skill.color, behavior: skill.behavior };
+      }
+      case 'vine_snare': {
+        return {
+          used: true,
+          label: 'DÂY LEO TRÓI 3s!',
+          color: skill.color,
+          behavior: skill.behavior,
+          rootEnemies: { radius: 135, duration: skill.params?.rootDuration ?? 3, damage: 6 + this.damageBonus }
+        };
+      }
+      case 'skeleton_army': {
+        return {
+          used: true,
+          label: 'TRIỆU 2 LÍNH XƯƠNG!',
+          color: skill.color,
+          behavior: skill.behavior,
+          spawnSkeletons: skill.params?.summonCount ?? 2
+        };
+      }
+      case 'sword_fly': {
+        return {
+          used: true,
+          label: 'KIẾM KHÍ PHẢN ĐẠN!',
+          color: skill.color,
+          behavior: skill.behavior,
+          spawnOrbs: { count: 4, deflectBullets: true, color: '#4cc9f0', duration: skill.duration }
+        };
+      }
+      case 'wolf_transform': {
+        this.isWolfForm = true;
+        return { used: true, label: 'HÓA SÓI 8s!', color: skill.color, behavior: skill.behavior };
+      }
+      case 'v_slash_wave': {
+        const angles = [-0.42, 0, 0.42];
+        for (const off of angles) {
+          const ang = this.aimAngle + off;
+          bullets.spawn({
+            x: this.x + Math.cos(ang) * 10,
+            y: this.y + Math.sin(ang) * 10,
+            angle: ang,
+            speed: 270,
+            radius: 5.5,
+            damage: 16 + this.damageBonus * 2,
+            knockback: 115,
+            life: 0.95,
+            color: '#ffbe0b',
+            owner: 'player',
+            pierce: 99,
+            destroysEnemyBullets: true,
+            isCrit: true
+          });
+        }
+        return {
+          used: true,
+          label: 'TAM KIẾM CHỮ V!',
+          color: skill.color,
+          behavior: skill.behavior,
+          vSlashWaves: 3
+        };
       }
       default:
-        return { used: true, label: skill.name, color: '#ffd166' };
+        return { used: true, label: skill.name, color: skill.color, behavior: skill.behavior };
     }
   }
 
   public tryFire(
     bullets: BulletPool
-  ): { fired: boolean; isMelee: boolean; shake: number; slash: MeleeSlash | null } {
-    const weapon = this.activeWeapon;
+  ): { fired: boolean; isMelee: boolean; shake: number; slashes: MeleeSlash[] } {
     if (this.fireCooldown > 0) {
-      return { fired: false, isMelee: false, shake: 0, slash: null };
-    }
-    if (this.energy < weapon.energyCost) {
-      return { fired: false, isMelee: false, shake: 0, slash: null };
+      return { fired: false, isMelee: false, shake: 0, slashes: [] };
     }
 
-    const rageRate = this.isRaging ? this.config.skill.fireRateMult ?? 1.85 : 1;
-    const rageDmg = this.isRaging ? 2 : 0;
-    const stealthMult = this.isStealthed ? this.config.skill.damageMult ?? 2.0 : 1;
+    // 1. Mech built-in heavy cannon (no energy cost!)
+    if (this.mech && this.mechHp > 0) {
+      this.fireCooldown = 1 / (this.mech.fireRate * this.fireRateMult);
+      this.recoilOffset = 3.5;
+      this.muzzleFlashTimer = 0.06;
+      const dmg = Math.round((this.mech.weaponDamage + this.damageBonus) * (1 + this.damagePercentBonus));
+      const perpX = -Math.sin(this.aimAngle) * 5;
+      const perpY = Math.cos(this.aimAngle) * 5;
+      const shots = this.isDualWield ? [-1, 1] : [0];
+      for (const side of shots) {
+        bullets.spawn({
+          x: this.x + Math.cos(this.aimAngle) * 12 + perpX * side,
+          y: this.y + Math.sin(this.aimAngle) * 12 + perpY * side,
+          angle: this.aimAngle,
+          speed: 280,
+          radius: this.mech.explosiveRadius > 0 ? 4.2 : 3.2,
+          damage: dmg,
+          knockback: 90,
+          life: 1.1,
+          color: this.mech.bulletColor,
+          owner: 'player',
+          explosiveRadius: this.mech.explosiveRadius,
+          pierce: this.bonusPierce
+        });
+      }
+      return { fired: true, isMelee: false, shake: 2.2, slashes: [] };
+    }
+
+    // 2. Werewolf Form rapid melee claw slashes
+    if (this.isWolfForm) {
+      this.fireCooldown = 0.16 / this.fireRateMult;
+      const dmg = Math.round((12 + this.damageBonus) * this.meleeDamageMult * (1 + this.damagePercentBonus));
+      const slash: MeleeSlash = {
+        x: this.x,
+        y: this.y,
+        angle: this.aimAngle,
+        range: 34,
+        arcRad: 2.2,
+        damage: dmg,
+        knockback: 95,
+        destroysEnemyBullets: true,
+        freezeDuration: 0,
+        chainLightning: 0,
+        chainRange: 0,
+        poisonDps: 0,
+        poisonDuration: 0,
+        burnDps: 0,
+        burnDuration: 0,
+        stunDuration: 0,
+        lifesteal: 0.1,
+        isCrit: Math.random() < 0.35,
+        color: '#ff9f1c',
+        life: 0.14,
+        maxLife: 0.14
+      };
+      this.activeSlash = slash;
+      this.swingFlip *= -1;
+      return { fired: true, isMelee: true, shake: 1.3, slashes: [slash] };
+    }
+
+    const weapon = this.activeWeapon;
+    const energyCost = Math.max(0, Math.round(weapon.energyCost * this.energyCostMult));
+    if (this.energy < energyCost) {
+      return { fired: false, isMelee: false, shake: 0, slashes: [] };
+    }
+
+    const rageRate = this.isRaging ? this.config.skill.params?.fireRateMult ?? 1.45 : 1;
+    const rageDmgMult = this.isRaging ? this.config.skill.params?.damageMult ?? 2.0 : 1;
+    const stealthMult = this.isStealthed ? this.config.skill.params?.damageMult ?? 2.0 : 1;
     if (this.isStealthed) {
       this.isStealthed = false;
       this.skillActiveTimer = 0;
     }
 
-    const finalDamage = Math.round((weapon.damage + this.damageBonus + rageDmg) * stealthMult);
+    const totalCritPct =
+      (this.config.crit + weapon.critChance) * (this.isFocusSlow ? 2 : 1) * (stealthMult > 1 ? 2 : 1);
+    const isCrit = Math.random() * 100 < totalCritPct;
+    const critMult = isCrit ? 1.8 : 1;
+    const meleeMult = weapon.weaponClass === 'melee' ? this.meleeDamageMult : 1;
 
-    this.energy -= weapon.energyCost;
+    const finalDamage = Math.max(
+      1,
+      Math.round(
+        (weapon.damage + this.damageBonus) *
+          (1 + this.damagePercentBonus) *
+          meleeMult *
+          rageDmgMult *
+          stealthMult *
+          critMult
+      )
+    );
+
+    this.energy -= energyCost;
     this.fireCooldown = 1 / (weapon.fireRate * this.fireRateMult * rageRate);
-    this.recoilOffset = weapon.category === 'melee' ? 0 : 3;
-    this.muzzleFlashTimer = weapon.category === 'melee' ? 0 : 0.05;
+    this.recoilOffset = weapon.weaponClass === 'melee' ? 0 : 3;
+    this.muzzleFlashTimer = weapon.weaponClass === 'melee' ? 0 : 0.05;
 
-    let slash: MeleeSlash | null = null;
+    const slashes: MeleeSlash[] = [];
 
-    if (weapon.category === 'melee' || weapon.meleeRange) {
+    // Melee arc(s)
+    if (weapon.weaponClass === 'melee' || weapon.meleeRange) {
       const arcRad = ((weapon.meleeArc ?? 120) * Math.PI) / 180;
-      slash = {
+      const makeSlash = (ang: number): MeleeSlash => ({
         x: this.x,
         y: this.y,
-        angle: this.aimAngle,
-        range: weapon.meleeRange ?? 28,
+        angle: ang,
+        range: weapon.meleeRange ?? 30,
         arcRad,
         damage: finalDamage,
         knockback: weapon.knockback,
         destroysEnemyBullets: weapon.destroysEnemyBullets ?? true,
         freezeDuration: weapon.freezeDuration ?? 0,
         chainLightning: weapon.chainLightning ?? 0,
-        chainRange: weapon.chainRange ?? 60,
-        color: stealthMult > 1 ? '#ff4d6d' : weapon.bulletColor,
-        life: weapon.bulletLife || 0.16,
-        maxLife: weapon.bulletLife || 0.16
-      };
-      this.activeSlash = slash;
+        chainRange: weapon.chainRange ?? 72,
+        poisonDps: weapon.poisonDps ?? 0,
+        poisonDuration: weapon.poisonDuration ?? 0,
+        burnDps: weapon.burnDps ?? 0,
+        burnDuration: weapon.burnDuration ?? 0,
+        stunDuration: weapon.stunDuration ?? 0,
+        lifesteal: weapon.lifesteal ?? 0,
+        isCrit,
+        color: isCrit ? '#ffbe0b' : weapon.bulletColor,
+        life: Math.min(0.18, weapon.rate * 0.65),
+        maxLife: Math.min(0.18, weapon.rate * 0.65)
+      });
+
+      const primarySlash = makeSlash(this.aimAngle);
+      slashes.push(primarySlash);
+      if (weapon.dualDirectionSlash) {
+        slashes.push(makeSlash(this.aimAngle + Math.PI));
+      }
+      this.activeSlash = primarySlash;
       this.swingFlip *= -1;
     }
 
+    // Ranged projectiles (supports Knight Dual Wield, parallelShots, Elemental Cycle, Laser, Void Trail)
     if (weapon.bulletSpeed > 0) {
       const muzzleDist = 10;
-      const spawnX = this.x + Math.cos(this.aimAngle) * muzzleDist;
-      const spawnY = this.y + Math.sin(this.aimAngle) * muzzleDist;
-
       const spreadRad = (weapon.spread * Math.PI) / 180;
       const count = Math.max(1, weapon.projectileCount);
+      const lanes = (weapon.parallelShots ?? 1) * (this.isDualWield ? 2 : 1);
+      const perpX = -Math.sin(this.aimAngle);
+      const perpY = Math.cos(this.aimAngle);
 
-      for (let i = 0; i < count; i++) {
-        const randomOffset = (Math.random() - 0.5) * spreadRad * 0.45;
-        const fanOffset =
-          count > 1 ? ((i / (count - 1)) - 0.5) * spreadRad : 0;
-        bullets.spawn({
-          x: spawnX,
-          y: spawnY,
-          angle: this.aimAngle + fanOffset + randomOffset,
-          speed: weapon.bulletSpeed,
-          radius: weapon.bulletRadius,
-          damage: finalDamage,
-          knockback: weapon.knockback,
-          life: weapon.bulletLife,
-          color: stealthMult > 1 ? '#ff4d6d' : weapon.bulletColor,
-          owner: 'player',
-          pierce: weapon.pierce ?? 0,
-          bounces: weapon.bounces ?? 0,
-          homing: weapon.homing ?? 0,
-          explosiveRadius: weapon.explosiveRadius ?? 0,
-          freezeDuration: weapon.freezeDuration ?? 0,
-          chainLightning: weapon.chainLightning ?? 0,
-          chainRange: weapon.chainRange ?? 60
-        });
+      let elemFire = weapon.burnDps ?? 0;
+      let elemFreeze = weapon.freezeDuration ?? 0;
+      let elemChain = weapon.chainLightning ?? 0;
+      let elemColor = weapon.bulletColor;
+      if (weapon.elementCycle) {
+        const mode = this.elementIndex % 3;
+        this.elementIndex++;
+        if (mode === 0) {
+          elemFire = 3;
+          elemColor = '#ff595e';
+        } else if (mode === 1) {
+          elemFreeze = 1.0;
+          elemColor = '#4cc9f0';
+        } else {
+          elemChain = 2;
+          elemColor = '#00f5d4';
+        }
+      }
+
+      for (let lane = 0; lane < lanes; lane++) {
+        const laneOff = lanes > 1 ? ((lane / (lanes - 1)) - 0.5) * 9 : 0;
+        const spawnX = this.x + Math.cos(this.aimAngle) * muzzleDist + perpX * laneOff;
+        const spawnY = this.y + Math.sin(this.aimAngle) * muzzleDist + perpY * laneOff;
+
+        for (let i = 0; i < count; i++) {
+          const randomOffset = (Math.random() - 0.5) * spreadRad * 0.4;
+          const fanOffset = count > 1 ? ((i / (count - 1)) - 0.5) * spreadRad : 0;
+          bullets.spawn({
+            x: spawnX,
+            y: spawnY,
+            angle: this.aimAngle + fanOffset + randomOffset,
+            speed: weapon.bulletSpeed,
+            radius: weapon.bulletRadius,
+            damage: finalDamage,
+            knockback: weapon.knockback,
+            life: weapon.bulletLife,
+            color: isCrit ? '#ffbe0b' : elemColor,
+            owner: 'player',
+            pierce: (weapon.pierce ?? 0) + this.bonusPierce,
+            bounces: weapon.bounces ?? 0,
+            homing: weapon.homing ?? 0,
+            explosiveRadius: weapon.explosiveRadius ?? 0,
+            freezeDuration: elemFreeze,
+            chainLightning: elemChain,
+            chainRange: weapon.chainRange ?? 76,
+            poisonDps: weapon.poisonDps ?? 0,
+            poisonDuration: weapon.poisonDuration ?? 0,
+            burnDps: elemFire,
+            burnDuration: elemFire > 0 ? 3.0 : 0,
+            stunDuration: weapon.stunDuration ?? 0,
+            slowAmount: weapon.slowAmount ?? 0,
+            slowDuration: weapon.slowDuration ?? 0,
+            lifesteal: weapon.lifesteal ?? 0,
+            isCrit,
+            isLaserBeam: weapon.isLaserBeam,
+            leavesVoidTrail: weapon.leavesVoidTrail
+          });
+        }
       }
     }
 
     return {
       fired: true,
-      isMelee: weapon.category === 'melee',
+      isMelee: weapon.weaponClass === 'melee',
       shake: weapon.recoilShake,
-      slash
+      slashes
     };
   }
 
-  public takeDamage(amount: number, knockX = 0, knockY = 0): boolean {
-    if (this.invulnTimer > 0 || !this.isAlive) return false;
+  public takeDamage(
+    amount: number,
+    knockX = 0,
+    knockY = 0
+  ): { hit: boolean; mechDestroyed?: boolean; mountLost?: boolean } {
+    if (this.invulnTimer > 0 || !this.isAlive) return { hit: false };
 
-    let remaining = amount;
+    if (this.isHolyShield) {
+      this.energy = Math.min(this.maxEnergy, this.energy + 8);
+      return { hit: false };
+    }
+
+    const finalDmg = Math.max(1, amount + this.extraDamageTaken);
+
+    // Mount absorbs 1 hit then dismounts
+    if (this.mount) {
+      this.mount = null;
+      this.invulnTimer = 0.85;
+      this.hurtFlashTimer = 0.16;
+      return { hit: true, mountLost: true };
+    }
+
+    // Mech takes damage into its own HP bar; explodes on 0 HP!
+    if (this.mech && this.mechHp > 0) {
+      this.mechHp = Math.max(0, this.mechHp - finalDmg);
+      this.invulnTimer = 0.35;
+      this.hurtFlashTimer = 0.14;
+      if (this.mechHp <= 0) {
+        this.mech = null;
+        this.invulnTimer = 1.2;
+        return { hit: true, mechDestroyed: true };
+      }
+      return { hit: true };
+    }
+
+    let remaining = this.isWolfForm ? Math.max(1, Math.floor(finalDmg * 0.6)) : finalDmg;
     this.timeSinceDamaged = 0;
     this.armorRegenAccum = 0;
     this.invulnTimer = 0.65;
@@ -339,7 +694,7 @@ export class Player {
 
     this.knockVx += knockX;
     this.knockVy += knockY;
-    return true;
+    return { hit: true };
   }
 
   public applyBuff(buff: BuffConfig): void {
@@ -398,6 +753,7 @@ export class Player {
   }
 
   public update(dt: number, moveInput: Vec2, aimTarget: Vec2 | null): void {
+    this.idleTime += dt;
     this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     this.skillCooldown = Math.max(0, this.skillCooldown - dt);
     this.invulnTimer = Math.max(0, this.invulnTimer - dt);
@@ -418,8 +774,12 @@ export class Player {
       this.skillActiveTimer = Math.max(0, this.skillActiveTimer - dt);
       if (this.skillActiveTimer === 0) {
         this.tempArmor = 0;
+        this.isDualWield = false;
         this.isStealthed = false;
         this.isRaging = false;
+        this.isFocusSlow = false;
+        this.isHolyShield = false;
+        this.isWolfForm = false;
       }
     }
 
@@ -443,8 +803,10 @@ export class Player {
       this.x += this.dashVx * dt;
       this.y += this.dashVy * dt;
     } else {
-      const stealthSpeed = this.isStealthed ? 1.35 : 1;
-      const moveSpeed = this.config.speed * this.speedMult * stealthSpeed;
+      const baseSpeed = this.mech ? this.mech.speed : this.config.speed;
+      const mountBonus = this.mount ? 1 + this.mount.speedBonus : 1;
+      const skillBonus = this.isStealthed ? 1.32 : this.isWolfForm ? 1.25 : 1;
+      const moveSpeed = baseSpeed * this.speedMult * mountBonus * skillBonus;
       this.vx = moveInput.x * moveSpeed;
       this.vy = moveInput.y * moveSpeed;
 
@@ -478,19 +840,34 @@ export class Player {
     const bob = this.isMoving ? Math.round(Math.abs(Math.sin(this.walkAnimTime)) * 1.5) : 0;
 
     ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
-    ctx.fillRect(px - 5, py + 5, 10, 3);
+    ctx.fillRect(px - 6, py + 5, 12, 3);
 
-    if (this.skillActiveTimer > 0 && this.tempArmor > 0) {
+    // Skill aura rings
+    if (this.isHolyShield) {
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.22)';
       ctx.strokeStyle = '#ffd166';
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(px, py, 10, 0, Math.PI * 2);
+      ctx.arc(px, py, 14, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
-    } else if (this.isRaging) {
-      ctx.strokeStyle = '#ef476f';
+    } else if (this.isDualWield) {
+      ctx.strokeStyle = '#ffd166';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(px, py, 10, 0, Math.PI * 2);
+      ctx.arc(px, py, 11, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (this.isRaging || this.isWolfForm) {
+      ctx.strokeStyle = this.isWolfForm ? '#ff9f1c' : '#ef476f';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(px, py, 11, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (this.isFocusSlow) {
+      ctx.strokeStyle = '#90e0ef';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(px, py, 12, 0, Math.PI * 2);
       ctx.stroke();
     } else if (this.dashTimer > 0) {
       ctx.strokeStyle = '#80ed99';
@@ -500,19 +877,40 @@ export class Player {
       ctx.stroke();
     }
 
-    const blinkSkip = this.invulnTimer > 0 && this.dashTimer <= 0 && Math.floor(this.invulnTimer * 18) % 2 === 0;
+    // Draw mount underneath player if mounted
+    if (this.mount) {
+      const mSp = assets.get(this.mount.spriteKey);
+      ctx.save();
+      ctx.translate(px, py + 2 - bob);
+      if (this.facingLeft) ctx.scale(-1, 1);
+      if (mSp) ctx.drawImage(mSp, -9, -8, 18, 18);
+      ctx.restore();
+    }
+
+    const blinkSkip =
+      this.invulnTimer > 0 &&
+      this.dashTimer <= 0 &&
+      !this.isHolyShield &&
+      !this.isRaging &&
+      Math.floor(this.invulnTimer * 18) % 2 === 0;
+
     if (!blinkSkip) {
-      const sprite = assets.get(this.config.spriteKey);
+      const idleSuffix = !this.isMoving && Math.floor(this.idleTime * 2.4) % 2 === 1 ? '_f2' : '';
+      const sprite = this.mech
+        ? assets.get(this.mech.spriteKey)
+        : assets.get(`${this.skinSpriteKey}${idleSuffix}`) ?? assets.get(this.skinSpriteKey);
+
       ctx.save();
       if (this.isStealthed) {
-        ctx.globalAlpha = 0.38;
+        ctx.globalAlpha = 0.36;
       }
-      ctx.translate(px, py - bob);
+      ctx.translate(px, py - bob - (this.mount ? 3 : 0));
       if (this.facingLeft) {
         ctx.scale(-1, 1);
       }
       if (sprite) {
-        ctx.drawImage(sprite, -8, -8, 16, 16);
+        const sz = this.mech ? 22 : 16;
+        ctx.drawImage(sprite, -sz / 2, -sz / 2, sz, sz);
       } else {
         ctx.fillStyle = '#4cc9f0';
         ctx.fillRect(-6, -6, 12, 12);
@@ -525,41 +923,42 @@ export class Player {
       ctx.restore();
     }
 
-    // Draw equipped weapon
-    const weaponSprite = assets.get(this.activeWeapon.spriteKey);
-    ctx.save();
-    ctx.translate(px, py + 1 - bob);
-    const swingAngle =
-      this.activeSlash && this.activeWeapon.category === 'melee'
-        ? this.aimAngle +
-          this.swingFlip * (this.activeSlash.life / this.activeSlash.maxLife - 0.5) * 1.4
-        : this.aimAngle;
-    ctx.rotate(swingAngle);
-    if (this.facingLeft) {
-      ctx.scale(1, -1);
+    // Draw equipped weapon (hidden while piloting Mech or in Wolf form)
+    if (!this.mech && !this.isWolfForm) {
+      const weaponSprite = assets.get(this.activeWeapon.spriteKey);
+      ctx.save();
+      ctx.translate(px, py + 1 - bob - (this.mount ? 3 : 0));
+      const swingAngle =
+        this.activeSlash && this.activeWeapon.weaponClass === 'melee'
+          ? this.aimAngle +
+            this.swingFlip * (this.activeSlash.life / this.activeSlash.maxLife - 0.5) * 1.4
+          : this.aimAngle;
+      ctx.rotate(swingAngle);
+      if (this.facingLeft) {
+        ctx.scale(1, -1);
+      }
+      const offsetX = 4 - this.recoilOffset;
+      if (weaponSprite) {
+        ctx.drawImage(weaponSprite, offsetX - 4, -8, 16, 16);
+      } else {
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(offsetX, -2, 8, 4);
+      }
+      if (this.muzzleFlashTimer > 0) {
+        ctx.fillStyle = '#fff3b0';
+        ctx.fillRect(offsetX + 9, -2, 4, 4);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(offsetX + 10, -1, 2, 2);
+      }
+      ctx.restore();
     }
-    const offsetX = 4 - this.recoilOffset;
-    if (weaponSprite) {
-      ctx.drawImage(weaponSprite, offsetX - 4, -8, 16, 16);
-    } else {
-      ctx.fillStyle = '#ffd166';
-      ctx.fillRect(offsetX, -2, 8, 4);
-    }
-
-    if (this.muzzleFlashTimer > 0) {
-      ctx.fillStyle = '#fff3b0';
-      ctx.fillRect(offsetX + 9, -2, 4, 4);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(offsetX + 10, -1, 2, 2);
-    }
-    ctx.restore();
 
     // Render melee slash arc
     if (this.activeSlash) {
       const s = this.activeSlash;
       const alpha = Math.max(0, s.life / s.maxLife);
       ctx.save();
-      ctx.globalAlpha = alpha * 0.7;
+      ctx.globalAlpha = alpha * 0.72;
       ctx.strokeStyle = s.color;
       ctx.lineWidth = 4;
       ctx.beginPath();

@@ -35,8 +35,22 @@ export class MobileControls {
     this.activeInDungeon = active;
     if (!active) {
       this.resetPointers();
+      this.setSkillCooldown(0, 0);
     }
     this.updateVisibility();
+  }
+
+  public setSkillCooldown(ratioRemaining: number, secondsLeft: number): void {
+    if (!this.skillBtn) return;
+    const clamped = Math.max(0, Math.min(1, ratioRemaining));
+    if (clamped > 0.01) {
+      const deg = Math.round(clamped * 360);
+      this.skillBtn.style.background = `conic-gradient(rgba(13,12,20,0.78) ${deg}deg, rgba(199,125,255,0.45) ${deg}deg)`;
+      this.skillBtn.textContent = `${Math.ceil(secondsLeft)}s`;
+    } else {
+      this.skillBtn.style.background = '';
+      this.skillBtn.textContent = 'SKILL';
+    }
   }
 
   private resetPointers(): void {
