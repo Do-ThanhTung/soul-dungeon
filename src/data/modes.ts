@@ -1,3 +1,5 @@
+import { tr } from '../core/i18n';
+
 export interface ModifierConfig {
   id: string;
   name: string;
@@ -59,114 +61,238 @@ export const MODIFIERS: ModifierConfig[] = [
   }
 ];
 
+export type GameModeId =
+  | 'classic'
+  | 'badass'
+  | 'boss_rush'
+  | 'trial'
+  | 'origin'
+  | 'season'
+  | 'endless'
+  | 'daily'
+  | 'hardcore'
+  | 'multiplayer';
+
 export interface GameMode {
-  id: 'classic' | 'badass' | 'boss_rush' | 'trial' | 'endless' | 'daily' | 'hardcore';
-  name: string;
+  id: GameModeId;
+  readonly name: string;
   floors: number; // 0 = endless
   enemyHpScale: number;
   enemyDamageScale: number;
   bossEvery: number;
   modifiers: string[];
-  unlockBy?: string;
+  readonly unlockBy?: string;
   rewardMul: number;
-  rules: string;
+  readonly rules: string;
   color: string;
   noHpPotions?: boolean;
   bossOnly?: boolean;
   trialWaves?: number;
   healBetweenBosses?: number;
+  isPlaceholder?: boolean;
 }
 
 export const GAME_MODES: GameMode[] = [
   {
     id: 'classic',
-    name: 'Classic',
-    floors: 15, // 3 chương x 5 tầng
+    get name() {
+      return tr('Normal (Classic)', 'Normal (Classic)');
+    },
+    floors: 15,
     enemyHpScale: 1.0,
     enemyDamageScale: 1.0,
     bossEvery: 5,
     modifiers: [],
     rewardMul: 1.0,
-    rules: '3 chương × 5 tầng (1-1 → 3-5), Boss ở cuối mỗi chương, quái scale theo tầng.',
+    get rules() {
+      return tr(
+        '3 chương × 5 tầng (1-1 → 3-5), Boss ở cuối mỗi chương, quái scale chuẩn Soul Knight.',
+        '3 chapters × 5 floors (1-1 → 3-5), chapter Boss every 5 floors.'
+      );
+    },
     color: '#80ed99'
   },
   {
     id: 'badass',
-    name: 'Badass',
+    get name() {
+      return tr('Badass Mode', 'Badass Mode');
+    },
     floors: 15,
     enemyHpScale: 1.5,
     enemyDamageScale: 1.5,
     bossEvery: 5,
     modifiers: ['pick_modifier'],
-    unlockBy: 'Hoàn thành 1 lượt Classic hoặc đạt tầng 3',
+    get unlockBy() {
+      return tr('Hoàn thành 1 lượt chơi hoặc đạt tầng 3', 'Complete 1 run or reach Floor 3');
+    },
     rewardMul: 1.6,
-    rules: 'Như Classic nhưng quái +50% HP, +50% sát thương, chọn thêm 1 Biến thể trước khi vào tầng.',
+    get rules() {
+      return tr(
+        'Quái +50% HP, +50% sát thương, chọn thêm 1 Biến thể thử thách trước khi xuất chiến.',
+        'Enemies +50% HP & DMG, pick 1 extra Challenge Modifier before entering.'
+      );
+    },
     color: '#ef476f'
   },
   {
     id: 'boss_rush',
-    name: 'Boss Rush',
+    get name() {
+      return tr('Boss Rush (Thử Thách Boss)', 'Boss Rush');
+    },
     floors: 8,
     enemyHpScale: 1.15,
     enemyDamageScale: 1.1,
     bossEvery: 1,
     modifiers: [],
     rewardMul: 1.8,
-    rules: '8 Boss liên tiếp không có quái nhỏ, giữa mỗi trận hồi 30% máu.',
+    get rules() {
+      return tr(
+        '8 Boss liên tiếp không có quái nhỏ, giữa mỗi tầng hồi 30% máu.',
+        '8 consecutive Boss fights without regular rooms; heal 30% HP between bosses.'
+      );
+    },
     color: '#ff9f1c',
     bossOnly: true,
     healBetweenBosses: 0.3
   },
   {
     id: 'trial',
-    name: 'Thử Thách (Trial)',
+    get name() {
+      return tr('Thử Thách (Trial Arena)', 'Trial Arena');
+    },
     floors: 1,
     enemyHpScale: 1.2,
     enemyDamageScale: 1.15,
     bossEvery: 0,
     modifiers: [],
     rewardMul: 2.2,
-    rules: '1 phòng duy nhất, 3 đợt quái tăng dần độ khó, cấm dùng bình máu, thưởng Gem cực cao.',
+    get rules() {
+      return tr(
+        '1 đấu trường duy nhất, 3 đợt quái tăng dần độ khó, cấm dùng bình máu, thưởng Gem lớn.',
+        'Single arena, 3 escalating enemy waves, no HP potions, massive Gem reward.'
+      );
+    },
     color: '#c77dff',
     noHpPotions: true,
     trialWaves: 3
   },
   {
+    id: 'origin',
+    get name() {
+      return tr('Origin (Cội Nguồn Cổ Đại)', 'The Origin');
+    },
+    floors: 12,
+    enemyHpScale: 1.25,
+    enemyDamageScale: 1.15,
+    bossEvery: 4,
+    modifiers: ['double_swarm', 'half_energy'],
+    get unlockBy() {
+      return tr('Đạt tầng 3 trở lên để mở Cổng Cổ Đại', 'Reach Floor 3+ to unlock Ancient Portal');
+    },
+    rewardMul: 1.9,
+    get rules() {
+      return tr(
+        '12 tầng di tích mật độ quái cao (+35% quân số), giảm 40% tiêu hao năng lượng vũ khí & kỹ năng, Boss mỗi 4 tầng.',
+        '12 high-density relic floors (+35% swarm), -40% energy cost, Boss every 4 floors.'
+      );
+    },
+    color: '#00f5d4'
+  },
+  {
+    id: 'season',
+    get name() {
+      return tr('Season (Đảo Mùa Giải)', 'Season Mode (Rosemary)');
+    },
+    floors: 10,
+    enemyHpScale: 1.3,
+    enemyDamageScale: 1.2,
+    bossEvery: 5,
+    modifiers: ['piercing_shots'],
+    rewardMul: 1.9,
+    get rules() {
+      return tr(
+        'Chế độ Mùa Giải 10 tầng: đạn người chơi +1 xuyên phá, tỉ lệ rương rơi Vũ Khí Thần Thoại cao hơn.',
+        '10-floor Seasonal Expedition: +1 bullet pierce and boosted Mythic weapon drops.'
+      );
+    },
+    color: '#ff8fa3'
+  },
+  {
     id: 'endless',
-    name: 'Vô Tận (Endless)',
+    get name() {
+      return tr('Vô Tận (Matrix Endless)', 'Matrix Endless');
+    },
     floors: 0,
     enemyHpScale: 1.0,
     enemyDamageScale: 1.0,
     bossEvery: 5,
     modifiers: [],
     rewardMul: 1.4,
-    rules: 'Hầm ngục vô tận, mỗi 5 tầng tăng độ khó mạnh, ghi nhận điểm và tầng cao nhất.',
+    get rules() {
+      return tr(
+        'Hầm ngục vô tận không giới hạn tầng, mỗi 5 tầng tăng mạnh áp lực ma trận.',
+        'Infinite dungeon floors; enemy pressure scales sharply every 5 floors.'
+      );
+    },
     color: '#4cc9f0'
   },
   {
     id: 'daily',
-    name: 'Daily Challenge',
+    get name() {
+      return tr('Daily Challenge', 'Daily Challenge');
+    },
     floors: 5,
     enemyHpScale: 1.2,
     enemyDamageScale: 1.2,
     bossEvery: 5,
     modifiers: ['daily_3'],
     rewardMul: 2.0,
-    rules: 'Seed cố định theo ngày, nhân vật chỉ định, 3 Biến thể ngẫu nhiên (1 lượt thưởng lớn/ngày).',
+    get rules() {
+      return tr(
+        'Seed cố định theo ngày, nhân vật chỉ định, 3 Biến thể ngẫu nhiên.',
+        'Fixed daily seed, designated character, 3 random Modifiers.'
+      );
+    },
     color: '#ffd166'
   },
   {
     id: 'hardcore',
-    name: 'Hardcore',
+    get name() {
+      return tr('Hardcore (1 Mạng)', 'Hardcore');
+    },
     floors: 15,
     enemyHpScale: 1.35,
     enemyDamageScale: 1.4,
     bossEvery: 5,
     modifiers: ['glass_cannon'],
-    unlockBy: 'Mở sẵn cho chiến binh dũng cảm',
     rewardMul: 2.0,
-    rules: '1 mạng duy nhất (không hồi sinh Phượng Hoàng), thưởng Gem x2 khi sống sót.',
+    get rules() {
+      return tr(
+        '1 mạng duy nhất (vô hiệu hồi sinh Pet), sát thương +35%, thưởng Gem x2.',
+        'Permadeath (pet revive disabled), +35% weapon DMG, 2x Gem rewards.'
+      );
+    },
     color: '#ff006e'
+  },
+  {
+    id: 'multiplayer',
+    get name() {
+      return tr('Multiplayer Co-op (Placeholder)', 'Multiplayer Co-op (Placeholder)');
+    },
+    floors: 15,
+    enemyHpScale: 1.5,
+    enemyDamageScale: 1.2,
+    bossEvery: 5,
+    modifiers: [],
+    rewardMul: 1.5,
+    get rules() {
+      return tr(
+        'Phòng chờ Co-op LAN / Online 2–4 người chơi (Nhẫn Liên Kết Ring). Đang ở trạng thái Placeholder.',
+        '2–4 Player LAN / Online Co-op Lobby (Co-op Rings). Currently a UI placeholder.'
+      );
+    },
+    color: '#9d4edd',
+    isPlaceholder: true
   }
 ];
 
@@ -198,8 +324,8 @@ export function getDailyChallengeSetup(heroIds: string[]): {
     h ^= dateKey.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  const seed = Math.abs(h >>> 0) % 899999 + 100000;
-  const heroId = heroIds[seed % heroIds.length] ?? 'knight';
+  const seed = (Math.abs(h >>> 0) % 899999) + 100000;
+  const heroId = heroIds[seed % heroIds.length] ?? 'c00';
   const pool = [...MODIFIERS];
   const picked: string[] = [];
   let s = seed;

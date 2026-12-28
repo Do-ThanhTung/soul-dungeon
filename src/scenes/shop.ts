@@ -159,8 +159,7 @@ export function renderShopRoom(
     }
 
     if (item.kind === 'weapon' && item.weapon) {
-      const sp = assets.get(item.weapon.spriteKey);
-      if (sp) ctx.drawImage(sp, rx - 8, ry - 12, 16, 16);
+      assets.drawWeaponInWorld(ctx, item.weapon, rx, ry - 4, 17);
     } else if (item.kind === 'hp_potion') {
       ctx.fillStyle = '#ef476f';
       ctx.fillRect(rx - 3, ry - 9, 6, 8);

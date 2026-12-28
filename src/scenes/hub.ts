@@ -1,31 +1,27 @@
 import type { AssetManager } from '../core/assets';
+import { drawAtlasFrame, pickAtlasAnimFrame } from '../core/atlas';
 import type { AudioManager } from '../core/audio';
 import type { Camera } from '../core/camera';
 import { distSq } from '../core/collision';
+import { tr } from '../core/i18n';
 import type { InputManager } from '../core/input';
-import { generateRandomSeed, hashSeedString } from '../core/random';
 import { UPGRADES, type SaveManager } from '../core/save';
 import type { Scene } from '../core/types';
 import {
-  CHARACTERS,
   GAME_MODES,
   GARDEN_PLANTS,
   MECHS,
-  MODIFIERS,
   MOUNTS,
   PETS,
   getCharacterById,
-  getDailyChallengeSetup,
   getHeroSkin,
-  getModeById,
-  getModifierById,
   getPetById,
   getPetSkin,
   getRandomWeaponWeighted,
   getRarityColor,
   getRarityLabelVi,
-  getTodayDateKey,
-  type GameMode,
+  getWeaponById,
+  type GameModeId,
   type Weapon
 } from '../data';
 import { ArenaRoom } from './room';
@@ -33,26 +29,19 @@ import { ArenaRoom } from './room';
 export interface RunConfig {
   heroId: string;
   skinId: string;
+  skillIndex?: number;
   petId: string;
   petSkinId: string;
   mechId: string | null;
   mountId: string | null;
-  modeId: GameMode['id'];
+  modeId: GameModeId;
   seed: number;
   modifiers: string[];
   bonusStartWeapon?: Weapon;
   bonusPotions?: number;
 }
 
-type HubModal =
-  | null
-  | 'modes'
-  | 'guide'
-  | 'merchant'
-  | 'garden'
-  | 'pets'
-  | 'garage'
-  | 'upgrades';
+type HubModal = null | 'guide' | 'merchant' | 'garden' | 'pets' | 'garage' | 'upgrades';
 
 interface HubInteractable {
   id: string;
@@ -64,11 +53,11 @@ interface HubInteractable {
 }
 
 const GUIDE_LINES = [
-  'Chào mừng đến Sảnh Soul Dungeon! Di chuyển bằng WASD hoặc Joystick trái.',
-  'PC: Nhắm chuột & giữ chuột trái để bắn, cuộn con lăn chuột hoặc bấm E để đổi vũ khí, SPACE dùng kỹ năng riêng!',
-  'Mobile: Dùng Joystick trái và các nút BẮN / SKILL / ĐỔI-E bên phải (hỗ trợ đa điểm).',
-  'Mẹo pro: Mang 2 vũ khí CÙNG LOẠI & CÙNG ĐỘ HIẾM vào Shop hoặc Lò Rèn để ghép nâng bậc 100%!',
-  'Đừng quên ghé Chuồng Pet, Xưởng Mech/Thú Cưỡi, Vườn cây buff theo ngày rồi bước qua Cổng Hầm Ngục phía Bắc!'
+  'Chào mừng đến Sảnh Soul Dungeon (Soul Knight 8.9.0 Edition)! Di chuyển bằng WASD hoặc Joystick trái.',
+  'PC: Nhắm chuột & giữ chuột trái để bắn, cuộn con lăn chuột hoặc bấm E đổi vũ khí, SPACE dùng kỹ năng gốc!',
+  'Mobile: Dùng Joystick trái và cụm nút BẮN / SKILL / ĐỔI-E bên phải (cảm ứng đa điểm mượt 60 FPS).',
+  'Mẹo pro: Mang 2 vũ khí CÙNG LOẠI & CÙNG ĐỘ HIẾM (hoặc công thức ghép gốc) bấm F để ghép nâng bậc!',
+  'Ghé Chuồng Pet (58 Pet thật), Xưởng Thú Cưỡi (31 Mount thật) rồi bước vào Cổng Hầm Ngục phía Bắc để mở màn hình Chế Độ Chơi!'
 ];
 
 export class HubScene implements Scene {
@@ -78,7 +67,7 @@ export class HubScene implements Scene {
   private readonly camera: Camera;
   private readonly input: InputManager;
   private readonly save: SaveManager;
-  private readonly onStartRun: (config: RunConfig) => void;
+  private readonly onOpenModeScreen: (bonusWeapon?: Weapon, bonusPotions?: number) => void;
   private readonly onChangeHero: () => void;
   private readonly onBackMenu: () => void;
   private readonly onMobileActiveChanged?: (active: boolean) => void;
@@ -88,22 +77,22 @@ export class HubScene implements Scene {
   private playerY = 128;
   private petX = 132;
   private petY = 132;
+  private petFacingLeft = false;
+  private petMoving = false;
   private facingLeft = false;
+  private isMoving = false;
   private walkAnim = 0;
   private animTime = 0;
+  private lastModalPreviewTick = 0;
 
-  private heroId = 'knight';
-  private skinId = 'default';
+  private heroId = 'c00';
+  private skinId = 'skin_0';
   private hubChestOpened = false;
   private bonusWeapon: Weapon | undefined = undefined;
   private bonusPotions = 0;
 
   private activeModal: HubModal = null;
-  private selectedModeId: GameMode['id'] = 'classic';
-  private selectedBadassModifier: string = MODIFIERS[0].id;
-  private seedText = String(generateRandomSeed());
 
-  // Soul Knight typewriter dialogue state
   private dialoguePage = 0;
   private dialogueTyped = 0;
   private merchantStock: Weapon[] = [];
@@ -119,7 +108,7 @@ export class HubScene implements Scene {
     camera: Camera,
     input: InputManager,
     save: SaveManager,
-    onStartRun: (config: RunConfig) => void,
+    onOpenModeScreen: (bonusWeapon?: Weapon, bonusPotions?: number) => void,
     onChangeHero: () => void,
     onBackMenu: () => void,
     onMobileActiveChanged?: (active: boolean) => void
@@ -130,7 +119,7 @@ export class HubScene implements Scene {
     this.camera = camera;
     this.input = input;
     this.save = save;
-    this.onStartRun = onStartRun;
+    this.onOpenModeScreen = onOpenModeScreen;
     this.onChangeHero = onChangeHero;
     this.onBackMenu = onBackMenu;
     this.onMobileActiveChanged = onMobileActiveChanged;
@@ -146,8 +135,21 @@ export class HubScene implements Scene {
   public enter(): void {
     this.input.clearAll();
     this.save.refreshGardenGrowth();
-    this.heroId = this.save.data.selectedHeroId || 'knight';
+    const hero = getCharacterById(this.save.data.selectedHeroId || 'c00');
+    this.heroId = hero.id;
     this.skinId = this.save.getSelectedSkinId(this.heroId);
+    const skin = getHeroSkin(hero, this.skinId);
+    void this.assets.preloadAtlas(skin.atlasUrl, true);
+
+    const pet = getPetById(this.save.data.selectedPetId);
+    const petSkin = getPetSkin(pet, this.save.getSelectedPetSkinId(pet.id));
+    void this.assets.preloadAtlas(petSkin.atlasUrl, false);
+
+    if (this.save.data.selectedMountId) {
+      const mt = MOUNTS.find((m) => m.id === this.save.data.selectedMountId);
+      if (mt) void this.assets.preloadAtlas(mt.atlasUrl, false);
+    }
+
     this.playerX = 152;
     this.playerY = 132;
     this.petX = 132;
@@ -156,10 +158,10 @@ export class HubScene implements Scene {
     this.hubChestOpened = false;
     this.bonusWeapon = undefined;
     this.bonusPotions = 0;
-    this.seedText = String(generateRandomSeed());
     this.merchantStock = [
       getRandomWeaponWeighted(2, 0.15),
-      getRandomWeaponWeighted(3, 0.25)
+      getRandomWeaponWeighted(3, 0.25),
+      getRandomWeaponWeighted(4, 0.35)
     ];
     this.audio.setBgm('menu');
     this.camera.snapTo(this.playerX, this.playerY);
@@ -168,15 +170,18 @@ export class HubScene implements Scene {
     this.interactables = [
       {
         id: 'portal',
-        label: 'CỔNG HẦM NGỤC (7 CHẾ ĐỘ)',
+        label: tr(`CỔNG HẦM NGỤC (${GAME_MODES.length} CHẾ ĐỘ)`, `DUNGEON PORTAL (${GAME_MODES.length} MODES)`),
         x: 152,
         y: 34,
         color: '#c77dff',
-        action: () => this.openModal('modes')
+        action: () => {
+          this.audio.play('ui_click');
+          this.onOpenModeScreen(this.bonusWeapon, this.bonusPotions);
+        }
       },
       {
         id: 'chest',
-        label: 'RƯƠNG ĐÁ SẢNH',
+        label: tr('RƯƠNG ĐÁ SẢNH', 'LOBBY CHEST'),
         x: 56,
         y: 52,
         color: '#ffd166',
@@ -184,7 +189,7 @@ export class HubScene implements Scene {
       },
       {
         id: 'gem_machine',
-        label: 'MÁY NÂNG CẤP GEM',
+        label: tr('MÁY NÂNG CẤP GEM', 'UPGRADE MACHINE'),
         x: 248,
         y: 52,
         color: '#4cc9f0',
@@ -192,7 +197,7 @@ export class HubScene implements Scene {
       },
       {
         id: 'npc_guide',
-        label: 'HƯỚNG DẪN VIÊN',
+        label: tr('HƯỚNG DẪN VIÊN', 'GUIDE NPC'),
         x: 96,
         y: 80,
         color: '#90e0ef',
@@ -204,7 +209,7 @@ export class HubScene implements Scene {
       },
       {
         id: 'npc_merchant',
-        label: 'THƯƠNG NHÂN SẢNH',
+        label: tr('THƯƠNG NHÂN SẢNH', 'LOBBY MERCHANT'),
         x: 214,
         y: 92,
         color: '#ffd166',
@@ -212,7 +217,7 @@ export class HubScene implements Scene {
       },
       {
         id: 'npc_gardener',
-        label: 'NGƯỜI LÀM VƯỜN (3 Ô CÂY)',
+        label: tr('VƯỜN CÂY (3 Ô)', 'GARDEN (3 PLOTS)'),
         x: 68,
         y: 146,
         color: '#80ed99',
@@ -220,7 +225,7 @@ export class HubScene implements Scene {
       },
       {
         id: 'pet_kennel',
-        label: 'CHUỒNG PET (8 PET)',
+        label: tr(`CHUỒNG PET (${PETS.length} PET)`, `PET KENNEL (${PETS.length} PETS)`),
         x: 192,
         y: 158,
         color: '#f4a261',
@@ -228,7 +233,7 @@ export class HubScene implements Scene {
       },
       {
         id: 'garage',
-        label: 'XƯỞNG MECH & THÚ CƯỠI',
+        label: tr(`THÚ CƯỠI (${MOUNTS.length}) & MECH`, `MOUNTS (${MOUNTS.length}) & MECH`),
         x: 252,
         y: 146,
         color: '#ff9f1c',
@@ -266,65 +271,37 @@ export class HubScene implements Scene {
 
   private openHubChest(): void {
     if (this.hubChestOpened) {
-      this.showToast('Rương đá đã mở trong lượt ghé sảnh này!');
+      this.showToast(tr('Rương đá đã mở trong lượt ghé sảnh này!', 'Lobby chest already opened this visit!'));
       return;
     }
     this.hubChestOpened = true;
-    const w = getRandomWeaponWeighted(2, 0.12 + this.save.getBonus('chest_luck'));
+    const w = getRandomWeaponWeighted(2, 0.14 + this.save.getBonus('chest_luck'));
     this.bonusWeapon = w;
     this.save.recordCodex('weapons', w.id);
     this.audio.play('chest_open');
-    this.showToast(`Rương Sảnh tặng vũ khí phụ: ${w.name} (${getRarityLabelVi(w.rarity)})!`);
+    this.showToast(
+      tr(
+        `Rương Sảnh tặng vũ khí phụ: ${w.name} (${getRarityLabelVi(w.rarity)})!`,
+        `Lobby Chest granted secondary weapon: ${w.name} (${getRarityLabelVi(w.rarity)})!`
+      )
+    );
     this.renderUi();
   }
 
-  private isModeUnlocked(mode: GameMode): boolean {
-    if (mode.id === 'badass') {
-      return this.save.data.bestFloor >= 3 || this.save.data.victories >= 1 || this.save.data.totalRuns >= 1;
-    }
-    return true;
-  }
-
-  private launchMode(modeId: GameMode['id']): void {
-    const mode = getModeById(modeId);
-    const heroIds = CHARACTERS.map((c) => c.id);
-
-    let heroId = this.heroId;
-    let skinId = this.skinId;
-    let seed = this.seedText.trim() ? hashSeedString(this.seedText.trim()) : generateRandomSeed();
-    let modifiers: string[] = [];
-
-    if (mode.id === 'daily') {
-      const daily = getDailyChallengeSetup(heroIds);
-      heroId = daily.heroId;
-      skinId = this.save.getSelectedSkinId(heroId);
-      seed = daily.seed;
-      modifiers = daily.modifiers;
-    } else if (mode.id === 'badass') {
-      modifiers = [this.selectedBadassModifier];
-    } else {
-      modifiers = [...mode.modifiers];
-    }
-
-    this.audio.play('enter_dungeon');
-    this.onStartRun({
-      heroId,
-      skinId,
-      petId: this.save.data.selectedPetId,
-      petSkinId: this.save.getSelectedPetSkinId(this.save.data.selectedPetId),
-      mechId: this.save.data.selectedMechId,
-      mountId: this.save.data.selectedMountId,
-      modeId: mode.id,
-      seed,
-      modifiers,
-      bonusStartWeapon: this.bonusWeapon,
-      bonusPotions: this.bonusPotions
+  private drawModalPreviews(): void {
+    this.uiRoot.querySelectorAll<HTMLCanvasElement>('.hub-atlas-preview').forEach((cv) => {
+      const atlasUrl = cv.dataset.atlas ?? '';
+      const fallback = cv.dataset.sprite ?? 'pet_cat';
+      this.assets.drawAtlasPortraitOnCanvas(cv, atlasUrl, fallback, this.animTime, 'idle');
+    });
+    this.uiRoot.querySelectorAll<HTMLCanvasElement>('.hub-wpn-preview').forEach((cv) => {
+      const wid = cv.dataset.weaponId ?? '';
+      if (wid) this.assets.drawWeaponOnCanvas(cv, getWeaponById(wid));
     });
   }
 
   private renderModalHtml(): string {
     if (!this.activeModal) return '';
-
     const s = this.save.data;
 
     if (this.activeModal === 'guide') {
@@ -345,107 +322,18 @@ export class HubScene implements Scene {
       `;
     }
 
-    if (this.activeModal === 'modes') {
-      const daily = getDailyChallengeSetup(CHARACTERS.map((c) => c.id));
-      const dailyPlayedToday = s.dailyChallengeDate === getTodayDateKey();
-      const dailyHero = getCharacterById(daily.heroId);
-
-      const cards = GAME_MODES.map((m) => {
-        const unlocked = this.isModeUnlocked(m);
-        const rec = s.modeRecords[m.id];
-        const active = this.selectedModeId === m.id;
-        return `
-          <button
-            class="hub-mode-card ${active ? 'active' : ''} ${unlocked ? '' : 'locked'}"
-            data-mode-id="${m.id}"
-            type="button"
-            style="border-color:${active ? '#ffd166' : m.color}"
-          >
-            <div class="hub-mode-head">
-              <strong style="color:${m.color}">${m.name}</strong>
-              <span class="hub-mode-reward">Thưởng x${m.rewardMul.toFixed(1)}</span>
-            </div>
-            <div class="hub-mode-rules">${m.rules}</div>
-            <div class="hub-mode-meta">
-              ${
-                !unlocked
-                  ? `🔒 ${m.unlockBy}`
-                  : rec
-                    ? `Kỷ lục: Tầng ${rec.bestFloor} · ${rec.bestScore.toLocaleString('vi-VN')} đ (${rec.clears} lần thắng)`
-                    : m.id === 'daily'
-                      ? `Hôm nay: ${dailyHero.name} · Seed #${daily.seed}${dailyPlayedToday ? ' (Đã chơi hôm nay)' : ''}`
-                      : 'Sẵn sàng chinh phục'
-              }
-            </div>
-          </button>
-        `;
-      }).join('');
-
-      const badModHtml =
-        this.selectedModeId === 'badass'
-          ? `
-          <div class="hub-sub-box">
-            <div class="sk-section-label">CHỌN 1 BIẾN THỂ (MODIFIER) CHO BADASS:</div>
-            <div class="hub-mod-grid">
-              ${MODIFIERS.map(
-                (mod) => `
-                <button class="pixel-btn compact ${this.selectedBadassModifier === mod.id ? 'primary' : ''}" data-pick-mod="${mod.id}" type="button" title="${mod.description}">
-                  ${mod.name}
-                </button>
-              `
-              ).join('')}
-            </div>
-            <div style="font-size:11px;color:#b8b2cc;margin-top:4px">${getModifierById(this.selectedBadassModifier)?.description ?? ''}</div>
-          </div>
-        `
-          : this.selectedModeId === 'daily'
-            ? `
-          <div class="hub-sub-box">
-            <div class="sk-section-label">DAILY CHALLENGE (${daily.dateKey}) — 3 BIẾN THỂ NGẪU NHIÊN:</div>
-            <div style="font-size:11px;color:#ffd166">${daily.modifiers
-              .map((id) => getModifierById(id)?.name ?? id)
-              .join(' · ')}</div>
-          </div>
-        `
-            : '';
-
-      const selMode = getModeById(this.selectedModeId);
-      const canStart = this.isModeUnlocked(selMode);
-
-      return `
-        <div class="sk-modal-backdrop" id="hub-modal-backdrop">
-          <div class="hud-panel hub-modal-large">
-            <div class="select-header">
-              <h2 style="margin:0;color:#c77dff">CỔNG HẦM NGỤC — CHỌN CHẾ ĐỘ CHƠI</h2>
-              <button class="pixel-btn compact" id="btn-modal-close" type="button">✕</button>
-            </div>
-            <div class="hub-mode-grid">${cards}</div>
-            ${badModHtml}
-            <div class="seed-row">
-              <label for="hub-seed-input">SEED:</label>
-              <input id="hub-seed-input" class="seed-input" type="text" value="${this.seedText}" maxlength="16" />
-              <button class="pixel-btn compact" id="btn-hub-seed-roll" type="button">Đổi Seed</button>
-            </div>
-            <div class="select-footer">
-              <button class="pixel-btn" id="btn-modal-cancel" type="button">Ở lại Sảnh</button>
-              <button class="pixel-btn primary" id="btn-mode-launch" type="button" ${canStart ? '' : 'disabled'}>
-                VÀO ${selMode.name.toUpperCase()} ▶
-              </button>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
     if (this.activeModal === 'merchant') {
       const rows = this.merchantStock
         .map((w, idx) => {
-          const gemPrice = Math.max(80, w.price * 4);
+          const gemPrice = Math.max(80, w.price * 3);
           return `
             <div class="upgrade-row">
-              <div class="upgrade-info">
-                <div class="upgrade-name" style="color:${getRarityColor(w.rarity)}">${w.name} (${getRarityLabelVi(w.rarity)})</div>
-                <div class="upgrade-desc">DMG ${w.damage} · NL ${w.energy} · ${w.description}</div>
+              <div style="display:flex;align-items:center;gap:8px;flex:1">
+                <canvas class="hub-wpn-preview" data-weapon-id="${w.id}" width="36" height="36" style="background:#120f1c;border:1px solid #3c3552;image-rendering:pixelated;flex-shrink:0"></canvas>
+                <div class="upgrade-info">
+                  <div class="upgrade-name" style="color:${getRarityColor(w.rarity)}">${w.name} (${getRarityLabelVi(w.rarity)})</div>
+                  <div class="upgrade-desc">DMG ${w.damage} · NL ${w.energy} · ${w.description}</div>
+                </div>
               </div>
               <button class="pixel-btn compact" data-buy-hub-wpn="${idx}" type="button" ${s.gems >= gemPrice ? '' : 'disabled'}>
                 ${gemPrice} GEM
@@ -459,18 +347,18 @@ export class HubScene implements Scene {
         <div class="sk-modal-backdrop" id="hub-modal-backdrop">
           <div class="hud-panel hub-modal-medium">
             <div class="select-header">
-              <h3 style="margin:0;color:#ffd166">🛒 THƯƠNG NHÂN SẢNH (💎 ${s.gems})</h3>
+              <h3 style="margin:0;color:#ffd166">🛒 ${tr('THƯƠNG NHÂN SẢNH', 'LOBBY MERCHANT')} (💎 ${s.gems})</h3>
               <button class="pixel-btn compact" id="btn-modal-close" type="button">✕</button>
             </div>
-            <p style="font-size:12px;color:#b8b2cc;margin:4px 0">Mua trang bị mang thẳng xuống Hầm Ngục! ${
-              this.bonusWeapon ? `Đang mang phụ: <strong style="color:#80ed99">${this.bonusWeapon.name}</strong>` : ''
+            <p style="font-size:12px;color:#b8b2cc;margin:4px 0">${tr('Mua vũ khí thật mang thẳng xuống Hầm Ngục!', 'Buy a weapon to carry directly into the Dungeon!')} ${
+              this.bonusWeapon ? `<strong style="color:#80ed99">[${this.bonusWeapon.name}]</strong>` : ''
             }</p>
             <div class="upgrade-list">
               ${rows}
               <div class="upgrade-row">
                 <div class="upgrade-info">
                   <div class="upgrade-name" style="color:#ef476f">Gói Bình Hồi Phục (+1 HP & +1 ENG)</div>
-                  <div class="upgrade-desc">Mang thêm bình thuốc cho lượt chơi tiếp theo (Hiện cộng thêm: +${this.bonusPotions}).</div>
+                  <div class="upgrade-desc">Mang thêm bình thuốc cho lượt chơi tiếp theo (+${this.bonusPotions}).</div>
                 </div>
                 <button class="pixel-btn compact" id="btn-buy-hub-potion" type="button" ${s.gems >= 120 ? '' : 'disabled'}>120 GEM</button>
               </div>
@@ -504,14 +392,14 @@ export class HubScene implements Scene {
             <div class="garden-plot-card" style="border-color:${plant.color}">
               <div class="garden-plot-title" style="color:${plant.color}">Ô #${idx + 1}: ${plant.name}</div>
               <div class="upgrade-desc">${plant.buffLabel}</div>
-              <div class="upgrade-desc">Ngày trồng: ${plot.plantedDay} · Trạng thái: <strong>${
-                plot.ready ? 'ĐÃ CHÍN (THU HOẠCH!)' : 'Đang lớn (chín vào ngày mai)'
+              <div class="upgrade-desc">Ngày trồng: ${plot.plantedDay} · <strong>${
+                plot.ready ? 'ĐÃ CHÍN (THU HOẠCH!)' : 'Đang lớn'
               }</strong></div>
               <div class="menu-tabs-row" style="margin-top:6px">
                 ${
                   plot.ready
                     ? `<button class="pixel-btn compact primary" data-harvest-plot="${idx}" type="button">THU HOẠCH</button>`
-                    : `<button class="pixel-btn compact" data-fert-plot="${idx}" type="button">Bón phân chín ngay (50 GEM)</button>`
+                    : `<button class="pixel-btn compact" data-fert-plot="${idx}" type="button">Bón phân (50 GEM)</button>`
                 }
               </div>
             </div>
@@ -528,10 +416,10 @@ export class HubScene implements Scene {
         <div class="sk-modal-backdrop" id="hub-modal-backdrop">
           <div class="hud-panel hub-modal-large">
             <div class="select-header">
-              <h3 style="margin:0;color:#80ed99">🌱 VƯỜN SẢNH — NGƯỜI LÀM VƯỜN (💎 ${s.gems})</h3>
+              <h3 style="margin:0;color:#80ed99">🌱 VƯỜN SẢNH (💎 ${s.gems})</h3>
               <button class="pixel-btn compact" id="btn-modal-close" type="button">✕</button>
             </div>
-            <div style="font-size:12px;color:#ffd166;margin-bottom:6px">Buff vườn trận tới: ${buffsStr}</div>
+            <div style="font-size:12px;color:#ffd166;margin-bottom:6px">Buff trận tới: ${buffsStr}</div>
             <div class="garden-grid">${plotsHtml}</div>
           </div>
         </div>
@@ -546,31 +434,34 @@ export class HubScene implements Scene {
         const activeSkinObj = getPetSkin(pet, selSkin);
         const skinBtns = unlocked
           ? pet.skins
-              .map((sk) => {
-                const ownSk = this.save.isPetSkinUnlocked(pet.id, sk.id, sk.price);
+              .map((sk, sIdx) => {
                 const curSk = sk.id === selSkin;
-                return `<button class="pixel-btn compact ${curSk ? 'primary' : ''}" data-pet-skin="${pet.id}:${sk.id}" type="button">${
-                  sk.name
-                }${ownSk ? '' : ` (${sk.price}G)`}</button>`;
+                return `<button class="pixel-btn compact ${curSk ? 'primary' : ''}" data-pet-skin="${pet.id}:${sk.id}" type="button">Skin ${sIdx + 1}</button>`;
               })
               .join('')
           : '';
         return `
           <div class="hub-pet-card ${isSel ? 'selected' : ''}">
             <div class="hub-pet-top">
-              <canvas class="hub-sprite-preview" data-sprite="${activeSkinObj.spriteKey}" width="40" height="40"></canvas>
+              <canvas
+                class="hub-sprite-preview hub-atlas-preview"
+                data-atlas="${activeSkinObj.atlasUrl}"
+                data-sprite="${activeSkinObj.spriteKey}"
+                width="44"
+                height="44"
+              ></canvas>
               <div>
                 <strong style="color:${isSel ? '#ffd166' : '#f4f1de'}">${pet.name}</strong>
-                <div class="upgrade-desc">HP ${pet.hp} · DMG ${pet.damage} · ${pet.passive}</div>
+                <div class="upgrade-desc">HP ${pet.hp} · ATK ${pet.damage} · ${pet.passive}</div>
               </div>
             </div>
             <div class="menu-tabs-row" style="margin-top:6px">
               ${
                 unlocked
                   ? `<button class="pixel-btn compact ${isSel ? 'primary' : ''}" data-select-pet="${pet.id}" type="button">${
-                      isSel ? '✓ Đang theo' : 'Chọn Pet'
+                      isSel ? tr('✓ Đang theo', '✓ Active') : tr('Chọn Pet', 'Select')
                     }</button>${skinBtns}`
-                  : `<button class="pixel-btn compact" data-unlock-pet="${pet.id}" type="button">Mở khóa (${pet.price} GEM)</button>`
+                  : `<button class="pixel-btn compact" data-unlock-pet="${pet.id}" type="button">${tr('Mở', 'Unlock')} (${pet.price} GEM)</button>`
               }
             </div>
           </div>
@@ -581,7 +472,7 @@ export class HubScene implements Scene {
         <div class="sk-modal-backdrop" id="hub-modal-backdrop">
           <div class="hud-panel hub-modal-large">
             <div class="select-header">
-              <h3 style="margin:0;color:#f4a261">🐾 CHUỒNG PET (${s.unlockedPets.length}/${PETS.length}) · 💎 ${s.gems}</h3>
+              <h3 style="margin:0;color:#f4a261">🐾 ${tr('CHUỒNG PET', 'PET KENNEL')} (${s.unlockedPets.length}/${PETS.length}) · 💎 ${s.gems}</h3>
               <button class="pixel-btn compact" id="btn-modal-close" type="button">✕</button>
             </div>
             <div class="hub-pet-grid">${petCards}</div>
@@ -591,33 +482,51 @@ export class HubScene implements Scene {
     }
 
     if (this.activeModal === 'garage') {
-      const mechHtml = MECHS.map((m) => {
-        const own = s.unlockedMechs.includes(m.id);
-        const eq = s.selectedMechId === m.id;
-        return `
-          <div class="upgrade-row">
-            <div class="upgrade-info">
-              <div class="upgrade-name" style="color:#ff9f1c">🤖 ${m.name} (HP ${m.hp} · DMG ${m.weaponDamage})</div>
-              <div class="upgrade-desc">${m.description}</div>
-            </div>
-            <button class="pixel-btn compact ${eq ? 'primary' : ''}" data-mech-id="${m.id}" type="button">
-              ${own ? (eq ? '✓ Đang lái (Tháo)' : 'Trang bị Mech') : `Mở (${m.price}G)`}
-            </button>
-          </div>
-        `;
-      }).join('');
-
       const mountHtml = MOUNTS.map((m) => {
         const own = s.unlockedMounts.includes(m.id);
         const eq = s.selectedMountId === m.id;
         return `
           <div class="upgrade-row">
-            <div class="upgrade-info">
-              <div class="upgrade-name" style="color:#80ed99">🐎 ${m.name} (+${Math.round(m.speedBonus * 100)}% tốc)</div>
-              <div class="upgrade-desc">${m.description}</div>
+            <div style="display:flex;align-items:center;gap:10px;flex:1">
+              <canvas
+                class="hub-sprite-preview hub-atlas-preview"
+                data-atlas="${m.atlasUrl}"
+                data-sprite="${m.spriteKey}"
+                width="44"
+                height="44"
+              ></canvas>
+              <div class="upgrade-info">
+                <div class="upgrade-name" style="color:#80ed99">🐎 ${m.name} (HP ${m.hp} · +${Math.round(m.speedBonus * 100)}% SPD)</div>
+                <div class="upgrade-desc">${m.description}</div>
+              </div>
             </div>
             <button class="pixel-btn compact ${eq ? 'primary' : ''}" data-mount-id="${m.id}" type="button">
-              ${own ? (eq ? '✓ Đang cưỡi (Tháo)' : 'Cưỡi thú') : `Mở (${m.price}G)`}
+              ${own ? (eq ? tr('✓ Đang cưỡi', '✓ Mounted') : tr('Cưỡi thú', 'Mount')) : `${m.price} GEM`}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      const mechHtml = MECHS.map((m) => {
+        const own = s.unlockedMechs.includes(m.id);
+        const eq = s.selectedMechId === m.id;
+        return `
+          <div class="upgrade-row">
+            <div style="display:flex;align-items:center;gap:10px;flex:1">
+              <canvas
+                class="hub-sprite-preview hub-atlas-preview"
+                data-atlas="${m.atlasUrl ?? ''}"
+                data-sprite="${m.spriteKey}"
+                width="44"
+                height="44"
+              ></canvas>
+              <div class="upgrade-info">
+                <div class="upgrade-name" style="color:#ff9f1c">🤖 ${m.name} (HP ${m.hp} · DMG ${m.weaponDamage})</div>
+                <div class="upgrade-desc">${m.description}</div>
+              </div>
+            </div>
+            <button class="pixel-btn compact ${eq ? 'primary' : ''}" data-mech-id="${m.id}" type="button">
+              ${own ? (eq ? tr('✓ Đang lái', '✓ Equipped') : tr('Trang bị', 'Equip')) : `${m.price} GEM`}
             </button>
           </div>
         `;
@@ -627,12 +536,12 @@ export class HubScene implements Scene {
         <div class="sk-modal-backdrop" id="hub-modal-backdrop">
           <div class="hud-panel hub-modal-large">
             <div class="select-header">
-              <h3 style="margin:0;color:#ff9f1c">⚙ XƯỞNG MECH & THÚ CƯỠI · 💎 ${s.gems}</h3>
+              <h3 style="margin:0;color:#ff9f1c">🐎 ${tr(`THÚ CƯỠI (${MOUNTS.length}) & MECH`, `MOUNTS (${MOUNTS.length}) & MECHS`)} · 💎 ${s.gems}</h3>
               <button class="pixel-btn compact" id="btn-modal-close" type="button">✕</button>
             </div>
             <div class="upgrade-list">
-              ${mechHtml}
               ${mountHtml}
+              ${mechHtml}
             </div>
           </div>
         </div>
@@ -674,24 +583,25 @@ export class HubScene implements Scene {
 
   private renderUi(): void {
     const hero = getCharacterById(this.heroId);
+    const skin = getHeroSkin(hero, this.skinId);
     const pet = getPetById(this.save.data.selectedPetId);
     const eqLabel = this.save.data.selectedMechId
-      ? `Mech: ${MECHS.find((m) => m.id === this.save.data.selectedMechId)?.name}`
+      ? `🤖 ${MECHS.find((m) => m.id === this.save.data.selectedMechId)?.name}`
       : this.save.data.selectedMountId
-        ? `Thú: ${MOUNTS.find((m) => m.id === this.save.data.selectedMountId)?.name}`
-        : 'Không Mech/Thú';
+        ? `🐎 ${MOUNTS.find((m) => m.id === this.save.data.selectedMountId)?.name}`
+        : tr('Không Mount/Mech', 'No Mount/Mech');
 
     this.uiRoot.innerHTML = `
       <div class="hub-top-bar">
         <div class="hud-panel hub-info-pill">
-          <strong style="color:#ffd166">SẢNH CHỜ</strong> · ${hero.name} · 🐾 ${pet.name} · ${eqLabel} · <span style="color:#c77dff">💎 ${this.save.data.gems}</span>
+          <strong style="color:#ffd166">${tr('SẢNH CHỜ', 'LOBBY')}</strong> · ${hero.name} (${skin.name}) · 🐾 ${pet.name} · ${eqLabel} · <span style="color:#c77dff">💎 ${this.save.data.gems}</span>
         </div>
         <div class="hub-quick-actions">
-          <button class="pixel-btn compact primary" id="btn-hub-modes" type="button">🌀 Cổng Chế Độ</button>
-          <button class="pixel-btn compact" id="btn-hub-pets" type="button">🐾 Pet</button>
-          <button class="pixel-btn compact" id="btn-hub-garage" type="button">🤖 Mech/Thú</button>
-          <button class="pixel-btn compact" id="btn-hub-garden" type="button">🌱 Vườn</button>
-          <button class="pixel-btn compact" id="btn-hub-heroes" type="button">Đổi Tướng</button>
+          <button class="pixel-btn compact primary" id="btn-hub-modes" type="button">🌀 ${tr('Chế Độ Chơi', 'Game Modes')}</button>
+          <button class="pixel-btn compact" id="btn-hub-pets" type="button">🐾 Pet (${PETS.length})</button>
+          <button class="pixel-btn compact" id="btn-hub-garage" type="button">🐎 Mount (${MOUNTS.length})</button>
+          <button class="pixel-btn compact" id="btn-hub-garden" type="button">🌱 ${tr('Vườn', 'Garden')}</button>
+          <button class="pixel-btn compact" id="btn-hub-heroes" type="button">${tr('Đổi Tướng/Skin', 'Hero/Skin')}</button>
           <button class="pixel-btn compact" id="btn-hub-menu" type="button">Menu</button>
         </div>
       </div>
@@ -699,17 +609,13 @@ export class HubScene implements Scene {
       ${this.renderModalHtml()}
     `;
 
-    this.uiRoot.querySelectorAll<HTMLCanvasElement>('.hub-sprite-preview').forEach((cv) => {
-      const sp = this.assets.get(cv.dataset.sprite ?? '');
-      const c2d = cv.getContext('2d');
-      if (c2d && sp) {
-        c2d.imageSmoothingEnabled = false;
-        c2d.drawImage(sp, 0, 0, cv.width, cv.height);
-      }
-    });
+    this.drawModalPreviews();
 
     // Top bar quick buttons
-    this.uiRoot.querySelector('#btn-hub-modes')?.addEventListener('click', () => this.openModal('modes'));
+    this.uiRoot.querySelector('#btn-hub-modes')?.addEventListener('click', () => {
+      this.audio.play('ui_click');
+      this.onOpenModeScreen(this.bonusWeapon, this.bonusPotions);
+    });
     this.uiRoot.querySelector('#btn-hub-pets')?.addEventListener('click', () => this.openModal('pets'));
     this.uiRoot.querySelector('#btn-hub-garage')?.addEventListener('click', () => this.openModal('garage'));
     this.uiRoot.querySelector('#btn-hub-garden')?.addEventListener('click', () => this.openModal('garden'));
@@ -724,7 +630,6 @@ export class HubScene implements Scene {
 
     // Modal close
     this.uiRoot.querySelector('#btn-modal-close')?.addEventListener('click', () => this.openModal(null));
-    this.uiRoot.querySelector('#btn-modal-cancel')?.addEventListener('click', () => this.openModal(null));
     this.uiRoot.querySelector('#hub-modal-backdrop')?.addEventListener('click', (e) => {
       if (e.target === e.currentTarget) this.openModal(null);
     });
@@ -741,45 +646,15 @@ export class HubScene implements Scene {
       }
     });
 
-    // Modes modal
-    this.uiRoot.querySelectorAll<HTMLButtonElement>('[data-mode-id]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.selectedModeId = btn.dataset.modeId as GameMode['id'];
-        this.audio.play('ui_click');
-        this.renderUi();
-      });
-    });
-
-    this.uiRoot.querySelectorAll<HTMLButtonElement>('[data-pick-mod]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.selectedBadassModifier = btn.dataset.pickMod ?? MODIFIERS[0].id;
-        this.audio.play('ui_click');
-        this.renderUi();
-      });
-    });
-
-    const seedInput = this.uiRoot.querySelector<HTMLInputElement>('#hub-seed-input');
-    seedInput?.addEventListener('input', () => {
-      this.seedText = seedInput.value;
-    });
-    this.uiRoot.querySelector('#btn-hub-seed-roll')?.addEventListener('click', () => {
-      this.seedText = String(generateRandomSeed());
-      if (seedInput) seedInput.value = this.seedText;
-      this.audio.play('ui_click');
-    });
-    this.uiRoot.querySelector('#btn-mode-launch')?.addEventListener('click', () => {
-      this.launchMode(this.selectedModeId);
-    });
-
     // Merchant modal
     this.uiRoot.querySelectorAll<HTMLButtonElement>('[data-buy-hub-wpn]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.dataset.buyHubWpn);
         const w = this.merchantStock[idx];
         if (!w) return;
-        const cost = Math.max(80, w.price * 4);
+        const cost = Math.max(80, w.price * 3);
         if (this.save.data.gems < cost) {
-          this.showToast('Không đủ gem!');
+          this.showToast(tr('Không đủ gem!', 'Not enough Gems!'));
           return;
         }
         this.save.data.gems -= cost;
@@ -788,7 +663,7 @@ export class HubScene implements Scene {
         this.bonusWeapon = w;
         this.audio.play('buy');
         this.renderUi();
-        this.showToast(`Đã mua ${w.name} mang vào trận!`);
+        this.showToast(tr(`Đã mua ${w.name} mang vào trận!`, `Bought ${w.name} for next run!`));
       });
     });
     this.uiRoot.querySelector('#btn-buy-hub-potion')?.addEventListener('click', () => {
@@ -798,7 +673,7 @@ export class HubScene implements Scene {
       this.bonusPotions++;
       this.audio.play('buy');
       this.renderUi();
-      this.showToast('Đã mua +1 Bình HP & +1 Bình ENG!');
+      this.showToast('+1 HP & +1 ENG Potion!');
     });
 
     // Garden modal
@@ -834,6 +709,8 @@ export class HubScene implements Scene {
       btn.addEventListener('click', () => {
         const pid = btn.dataset.selectPet!;
         this.save.selectPet(pid);
+        const p = getPetById(pid);
+        void this.assets.preloadAtlas(p.atlasUrl, false);
         this.audio.play('pet_bark');
         this.renderUi();
       });
@@ -843,12 +720,13 @@ export class HubScene implements Scene {
         const pid = btn.dataset.unlockPet!;
         const p = getPetById(pid);
         if (this.save.unlockPet(p.id, p.price)) {
+          void this.assets.preloadAtlas(p.atlasUrl, false);
           this.audio.play('unlock');
           this.renderUi();
-          this.showToast(`Đã mở khóa Pet ${p.name}!`);
+          this.showToast(tr(`Đã mở khóa Pet ${p.name}!`, `Unlocked Pet ${p.name}!`));
         } else {
           this.audio.play('ui_click');
-          this.showToast('Không đủ gem!');
+          this.showToast(tr('Không đủ gem!', 'Not enough Gems!'));
         }
       });
     });
@@ -858,21 +736,14 @@ export class HubScene implements Scene {
         const p = getPetById(pid);
         const sk = p.skins.find((x) => x.id === sid);
         if (!sk) return;
-        if (this.save.isPetSkinUnlocked(pid, sid, sk.price)) {
-          this.save.selectPetSkin(pid, sid);
-          this.audio.play('pet_bark');
-          this.renderUi();
-        } else if (this.save.unlockPetSkin(pid, sid, sk.price)) {
-          this.audio.play('unlock');
-          this.renderUi();
-          this.showToast(`Đã mở skin ${sk.name}!`);
-        } else {
-          this.showToast('Không đủ gem!');
-        }
+        this.save.selectPetSkin(pid, sid);
+        void this.assets.preloadAtlas(sk.atlasUrl, false);
+        this.audio.play('pet_bark');
+        this.renderUi();
       });
     });
 
-    // Garage modal (Mech & Mount)
+    // Garage modal (Mount & Mech)
     this.uiRoot.querySelectorAll<HTMLButtonElement>('[data-mech-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const mid = btn.dataset.mechId!;
@@ -883,9 +754,9 @@ export class HubScene implements Scene {
         } else if (this.save.unlockMech(mid)) {
           this.audio.play('unlock');
           this.renderUi();
-          this.showToast('Đã mở khóa Mech!');
+          this.showToast(tr('Đã mở khóa Mech!', 'Unlocked Mech!'));
         } else {
-          this.showToast('Không đủ gem!');
+          this.showToast(tr('Không đủ gem!', 'Not enough Gems!'));
         }
       });
     });
@@ -897,11 +768,13 @@ export class HubScene implements Scene {
           this.audio.play('ui_click');
           this.renderUi();
         } else if (this.save.unlockMount(mid)) {
+          const mt = MOUNTS.find((m) => m.id === mid);
+          if (mt) void this.assets.preloadAtlas(mt.atlasUrl, false);
           this.audio.play('unlock');
           this.renderUi();
-          this.showToast('Đã mở khóa Thú Cưỡi!');
+          this.showToast(tr('Đã mở khóa Thú Cưỡi!', 'Unlocked Mount!'));
         } else {
-          this.showToast('Không đủ gem!');
+          this.showToast(tr('Không đủ gem!', 'Not enough Gems!'));
         }
       });
     });
@@ -920,6 +793,11 @@ export class HubScene implements Scene {
 
   public update(dt: number): void {
     this.animTime += dt;
+
+    if (this.activeModal && this.animTime - this.lastModalPreviewTick >= 0.09) {
+      this.lastModalPreviewTick = this.animTime;
+      this.drawModalPreviews();
+    }
 
     if (this.toastTimer > 0) {
       this.toastTimer = Math.max(0, this.toastTimer - dt);
@@ -953,19 +831,16 @@ export class HubScene implements Scene {
     }
 
     const mv = this.input.getMoveVector();
-    const speed = 104;
-    const isMoving = Math.hypot(mv.x, mv.y) > 0.05;
-    if (isMoving) {
+    const mountCfg = this.save.data.selectedMountId
+      ? MOUNTS.find((m) => m.id === this.save.data.selectedMountId)
+      : null;
+    const speed = 104 * (mountCfg ? 1 + mountCfg.speedBonus * 0.6 : 1);
+    this.isMoving = Math.hypot(mv.x, mv.y) > 0.05;
+    if (this.isMoving) {
       this.playerX += mv.x * speed * dt;
       this.playerY += mv.y * speed * dt;
       this.facingLeft = mv.x < -0.05 ? true : mv.x > 0.05 ? false : this.facingLeft;
       this.walkAnim += dt * 12;
-    }
-
-    const hubSheet = this.assets.animBank.get(this.heroId);
-    if (hubSheet) {
-      hubSheet.play(isMoving ? 'run' : 'idle');
-      hubSheet.update(dt);
     }
 
     const pos = { x: this.playerX, y: this.playerY };
@@ -974,22 +849,24 @@ export class HubScene implements Scene {
     this.playerY = pos.y;
 
     // Pet follows player smoothly in Hub
-    const pdx = this.playerX - 16 - this.petX;
-    const pdy = this.playerY + 4 - this.petY;
-    if (Math.hypot(pdx, pdy) > 12) {
+    const pdx = this.playerX - 18 - this.petX;
+    const pdy = this.playerY + 5 - this.petY;
+    this.petMoving = Math.hypot(pdx, pdy) > 12;
+    if (this.petMoving) {
       this.petX += pdx * Math.min(1, dt * 4.5);
       this.petY += pdy * Math.min(1, dt * 4.5);
+      this.petFacingLeft = pdx < -0.5;
     }
 
-    // Walking straight into north portal opens Mode Selector
+    // Walking straight into north portal opens Dedicated Mode Select Screen
     if (this.playerY < 26 && Math.abs(this.playerX - 152) < 22) {
-      this.playerY = 34;
-      this.openModal('modes');
+      this.playerY = 36;
+      this.audio.play('ui_click');
+      this.onOpenModeScreen(this.bonusWeapon, this.bonusPotions);
       this.input.endFrame();
       return;
     }
 
-    // [E] / mobile interact button with nearest Hub station/NPC
     if (this.input.consumePress('KeyE')) {
       let best: HubInteractable | null = null;
       let bestDist = 34 * 34;
@@ -1025,7 +902,6 @@ export class HubScene implements Scene {
     ctx.lineWidth = 1;
     ctx.strokeRect(108, 86, 88, 44);
 
-    // Center stone table
     ctx.fillStyle = '#4a4e69';
     ctx.fillRect(136, 98, 32, 16);
     ctx.strokeStyle = '#9a8c98';
@@ -1033,7 +909,7 @@ export class HubScene implements Scene {
     ctx.font = 'bold 5px monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffd166';
-    ctx.fillText('BÀN ĐÁ', 152, 108);
+    ctx.fillText('SOUL KNIGHT 8.9.0', 152, 108);
 
     // Glowing North Dungeon Portal
     const pulse = Math.sin(this.animTime * 5) * 2;
@@ -1063,7 +939,7 @@ export class HubScene implements Scene {
     const gardSp = this.assets.get('npc_gardener');
     if (gardSp) ctx.drawImage(gardSp, 60, 138, 16, 16);
 
-    // 3 Garden Plots next to Gardener
+    // 3 Garden Plots
     this.save.data.gardenPlots.forEach((plot, idx) => {
       const gx = 36 + idx * 20;
       const gy = 160;
@@ -1078,39 +954,92 @@ export class HubScene implements Scene {
       }
     });
 
-    // Pet Kennel sign & Robotics Bay Mech preview
-    const kennelPet = this.assets.get('pet_dog');
-    if (kennelPet) ctx.drawImage(kennelPet, 184, 150, 16, 16);
-    const mechPreview = this.assets.get('mech_titan');
-    if (mechPreview) ctx.drawImage(mechPreview, 244, 138, 16, 16);
-
-    // Active Pet in Hub
-    const pet = getPetById(this.save.data.selectedPetId);
-    const petSkin = getPetSkin(pet, this.save.getSelectedPetSkinId(pet.id));
-    const petSp = this.assets.get(petSkin.spriteKey);
-    if (petSp) {
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.beginPath();
-      ctx.ellipse(Math.round(this.petX), Math.round(this.petY) + 5, 4.5, 2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.drawImage(petSp, Math.round(this.petX) - 7, Math.round(this.petY) - 7, 14, 14);
+    // Pet Kennel & Mount Garage real sprite previews on floor!
+    const displayBoar = this.assets.getAtlas('mount/boar.json');
+    const boarFrame = displayBoar ? pickAtlasAnimFrame(displayBoar, 'idle', this.animTime) : null;
+    if (displayBoar && boarFrame) {
+      drawAtlasFrame(ctx, displayBoar, boarFrame, 252, 154, 0.52, true);
+    } else {
+      const mechPreview = this.assets.get('mech_titan');
+      if (mechPreview) ctx.drawImage(mechPreview, 244, 138, 16, 16);
     }
 
-    // Active Hero: AnimatedSheet (run/idle) with fallback to procedural sprite
+    const displayFox = this.assets.getAtlas('pet/snowfoxgolden.json');
+    const foxFrame = displayFox ? pickAtlasAnimFrame(displayFox, 'idle', this.animTime) : null;
+    if (displayFox && foxFrame) {
+      drawAtlasFrame(ctx, displayFox, foxFrame, 192, 165, 0.48, false);
+    } else {
+      const kennelPet = this.assets.get('pet_dog');
+      if (kennelPet) ctx.drawImage(kennelPet, 184, 150, 16, 16);
+    }
+
+    // Active Pet in Hub (Real 8.9.0 Pet Sprite!)
+    const pet = getPetById(this.save.data.selectedPetId);
+    const petSkin = getPetSkin(pet, this.save.getSelectedPetSkinId(pet.id));
+    const petAtlas = this.assets.getAtlas(petSkin.atlasUrl);
+    const petFrame = petAtlas
+      ? pickAtlasAnimFrame(petAtlas, this.petMoving ? 'run' : 'idle', this.animTime)
+      : null;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.ellipse(Math.round(this.petX), Math.round(this.petY) + 5, 4.5, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (petAtlas && petFrame) {
+      const pScale = Math.min(0.56, Math.max(0.38, 17 / Math.max(20, petAtlas.cellWidth)));
+      drawAtlasFrame(
+        ctx,
+        petAtlas,
+        petFrame,
+        Math.round(this.petX),
+        Math.round(this.petY) + 6,
+        pScale,
+        this.petFacingLeft
+      );
+    } else {
+      const petSp = this.assets.get(petSkin.spriteKey);
+      if (petSp) ctx.drawImage(petSp, Math.round(this.petX) - 7, Math.round(this.petY) - 7, 14, 14);
+    }
+
+    // Active Hero + Selected Skin + Equipped Mount in Hub!
     const hero = getCharacterById(this.heroId);
     const skin = getHeroSkin(hero, this.skinId);
     const px = Math.round(this.playerX);
     const py = Math.round(this.playerY);
-    const hubSheet = this.assets.animBank.get(hero.id);
+    const equippedMount = this.save.data.selectedMountId
+      ? MOUNTS.find((m) => m.id === this.save.data.selectedMountId)
+      : null;
 
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.beginPath();
-    ctx.ellipse(px, py + 6, 6.2, 2.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(px, py + 6, 6.4, 2.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    if (hubSheet && this.skinId === 'default') {
-      const scale = Math.min(0.62, Math.max(0.46, 21 / hubSheet.atlas.frameWidth));
-      hubSheet.draw(ctx, px, py + 7, this.facingLeft, scale);
+    if (equippedMount) {
+      const mAtlas = this.assets.getAtlas(equippedMount.atlasUrl);
+      const mFrame = mAtlas
+        ? pickAtlasAnimFrame(mAtlas, this.isMoving ? 'run' : 'idle', this.animTime)
+        : null;
+      if (mAtlas && mFrame) {
+        const mScale = Math.min(0.66, Math.max(0.45, 22 / Math.max(24, mAtlas.cellWidth)));
+        drawAtlasFrame(ctx, mAtlas, mFrame, px, py + 8, mScale, this.facingLeft);
+      }
+    }
+
+    const skinAtlas = this.assets.getAtlas(skin.atlasUrl, false);
+    const heroFrame = skinAtlas
+      ? pickAtlasAnimFrame(skinAtlas, this.isMoving ? 'run' : 'idle', this.animTime)
+      : null;
+    if (skinAtlas && heroFrame) {
+      const scale = Math.min(0.64, Math.max(0.45, 21 / Math.max(24, skinAtlas.cellWidth)));
+      drawAtlasFrame(
+        ctx,
+        skinAtlas,
+        heroFrame,
+        px,
+        py + 7 - (equippedMount ? 4 : 0),
+        scale,
+        this.facingLeft
+      );
     } else {
       const frameSuffix = Math.floor(this.animTime * 2.4) % 2 === 1 ? '_f2' : '';
       const heroSp = this.assets.get(`${skin.spriteKey}${frameSuffix}`) ?? this.assets.get(skin.spriteKey);
@@ -1121,6 +1050,14 @@ export class HubScene implements Scene {
       if (heroSp) ctx.drawImage(heroSp, -8, -8, 16, 16);
       ctx.restore();
     }
+
+    // Held weapon preview in Hub
+    const heldWpn = this.bonusWeapon ?? getWeaponById(hero.startingWeaponId);
+    ctx.save();
+    ctx.translate(px, py + 1 - (equippedMount ? 4 : 0));
+    if (this.facingLeft) ctx.scale(-1, 1);
+    this.assets.drawHeldWeapon(ctx, heldWpn, 4);
+    ctx.restore();
 
     // Draw [E] prompt on nearest interactable
     for (const it of this.interactables) {

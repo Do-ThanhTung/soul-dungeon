@@ -1,0 +1,1 @@
+{"group": "pet", "stem": "skeleton_02_s1", "textures": [], "frames": {}, "clips": [{"name": "npc_skeleton_idle", "len": 0, "rate": 30}, {"name": "npc_skeleton_run", "len": 0, "rate": 30}, {"name": "npc_skeleton_dead", "len": 0, "rate": 30}]}

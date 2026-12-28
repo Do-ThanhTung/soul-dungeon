@@ -1,0 +1,1799 @@
+{
+  "weaponSprites": {
+    "weapon_002": {
+      "atlas": "weapon_skin/weapon_002/skin_1.json",
+      "frame": "weapon_002_s_1",
+      "w": 26,
+      "h": 11
+    },
+    "weapon_003": {
+      "atlas": "weapon_skin/weapon_003/skin_1.json",
+      "frame": "weapon_003_s_1",
+      "w": 26,
+      "h": 8
+    },
+    "weapon_006": {
+      "atlas": "weapon_skin/weapon_006/skin_1.json",
+      "frame": "weapon_006_s_1",
+      "w": 28,
+      "h": 13
+    },
+    "weapon_007": {
+      "atlas": "weapon_skin/weapon_007/skin_1.json",
+      "frame": "weapon_007_s_1",
+      "w": 35,
+      "h": 15
+    },
+    "weapon_008": {
+      "atlas": "weapon_skin/weapon_008/skin_1.json",
+      "frame": "weapon_008_s_1",
+      "w": 24,
+      "h": 12
+    },
+    "weapon_009": {
+      "atlas": "weapon_skin/weapon_009/skin_1.json",
+      "frame": "weapon_009_s_1",
+      "w": 29,
+      "h": 16
+    },
+    "weapon_010": {
+      "atlas": "weapon_skin/weapon_010/skin_1.json",
+      "frame": "weapon_010_s_1",
+      "w": 21,
+      "h": 11
+    },
+    "weapon_011": {
+      "atlas": "weapon_skin/weapon_011/skin_1.json",
+      "frame": "weapon_011_s_1",
+      "w": 29,
+      "h": 17
+    },
+    "weapon_012": {
+      "atlas": "weapon_skin/weapon_012/skin_1.json",
+      "frame": "weapon_012_s_1",
+      "w": 19,
+      "h": 10
+    },
+    "weapon_015": {
+      "atlas": "weapon_skin/weapon_015/skin_1.json",
+      "frame": "weapon_015_s_1",
+      "w": 16,
+      "h": 9
+    },
+    "weapon_018": {
+      "atlas": "weapon_skin/weapon_018/skin_1.json",
+      "frame": "weapon_018_s_1",
+      "w": 35,
+      "h": 20
+    },
+    "weapon_025": {
+      "atlas": "weapon_skin/weapon_025/skin_1.json",
+      "frame": "weapon_025_s_1",
+      "w": 28,
+      "h": 12
+    },
+    "weapon_026": {
+      "atlas": "weapon_skin/weapon_026/skin_1.json",
+      "frame": "weapon_026_s_1",
+      "w": 29,
+      "h": 13
+    },
+    "weapon_028": {
+      "atlas": "weapon_skin/weapon_028/skin_1.json",
+      "frame": "weapon_028_s_1",
+      "w": 38,
+      "h": 15
+    },
+    "weapon_029": {
+      "atlas": "weapon_skin/weapon_029/skin_1.json",
+      "frame": "weapon_029_s_1",
+      "w": 36,
+      "h": 15
+    },
+    "weapon_033": {
+      "atlas": "weapon_skin/weapon_033/skin_1.json",
+      "frame": "weapon_033_s_1_0",
+      "w": 49,
+      "h": 19
+    },
+    "weapon_034": {
+      "atlas": "weapon_skin/weapon_034/skin_1.json",
+      "frame": "weapon_034_s_1",
+      "w": 36,
+      "h": 14
+    },
+    "weapon_036": {
+      "atlas": "weapon_skin/weapon_036/skin_1.json",
+      "frame": "weapon_036_s_1",
+      "w": 19,
+      "h": 14
+    },
+    "weapon_038": {
+      "atlas": "weapon_skin/weapon_038/skin_1.json",
+      "frame": "weapon_038_s_1",
+      "w": 33,
+      "h": 11
+    },
+    "weapon_039": {
+      "atlas": "weapon_skin/weapon_039/skin_1.json",
+      "frame": "weapon_039_s_1",
+      "w": 25,
+      "h": 9
+    },
+    "weapon_040": {
+      "atlas": "weapon_skin/weapon_040/skin_1.json",
+      "frame": "weapon_040_s_1",
+      "w": 26,
+      "h": 13
+    },
+    "weapon_041": {
+      "atlas": "weapon_skin/weapon_041/skin_1.json",
+      "frame": "weapon_041_s_1",
+      "w": 33,
+      "h": 16
+    },
+    "weapon_043": {
+      "atlas": "weapon_skin/weapon_043/skin_1.json",
+      "frame": "weapon_043_s_1",
+      "w": 23,
+      "h": 13
+    },
+    "weapon_044": {
+      "atlas": "weapon_skin/weapon_044/skin_1.json",
+      "frame": "weapon_044_explode_1",
+      "w": 50,
+      "h": 49
+    },
+    "weapon_050": {
+      "atlas": "weapon_skin/weapon_050/skin_1.json",
+      "frame": "weapon_050_s_1",
+      "w": 29,
+      "h": 15
+    },
+    "weapon_055": {
+      "atlas": "weapon_skin/weapon_055/skin_1.json",
+      "frame": "weapon_055_s_1",
+      "w": 28,
+      "h": 13
+    },
+    "weapon_059": {
+      "atlas": "weapon_skin/weapon_059/skin_1.json",
+      "frame": "weapon_059_s_1_b_0",
+      "w": 4,
+      "h": 4
+    },
+    "weapon_060": {
+      "atlas": "weapon_skin/weapon_060/skin_1.json",
+      "frame": "weapon_060_s_1",
+      "w": 13,
+      "h": 9
+    },
+    "weapon_061": {
+      "atlas": "weapon_skin/weapon_061/skin_1.json",
+      "frame": "weapon_061_s_1",
+      "w": 25,
+      "h": 15
+    },
+    "weapon_064": {
+      "atlas": "weapon_skin/weapon_064/skin_1.json",
+      "frame": "weapon_064_s_1",
+      "w": 45,
+      "h": 16
+    },
+    "weapon_072": {
+      "atlas": "weapon_skin/weapon_072/skin_1.json",
+      "frame": "weapon_072_s_1",
+      "w": 36,
+      "h": 11
+    },
+    "weapon_075": {
+      "atlas": "weapon_skin/weapon_075/skin_1.json",
+      "frame": "weapon_075_s_1",
+      "w": 55,
+      "h": 10
+    },
+    "weapon_076": {
+      "atlas": "weapon_skin/weapon_076/skin_1.json",
+      "frame": "weapon_076_hammer_1",
+      "w": 63,
+      "h": 48
+    },
+    "weapon_078": {
+      "atlas": "weapon_skin/weapon_078/skin_1.json",
+      "frame": "weapon_078_s_1",
+      "w": 46,
+      "h": 21
+    },
+    "weapon_079": {
+      "atlas": "weapon_skin/weapon_079/skin_1.json",
+      "frame": "weapon_079_s_1_sword_0",
+      "w": 30,
+      "h": 28
+    },
+    "weapon_083": {
+      "atlas": "weapon_skin/weapon_083/skin_1.json",
+      "frame": "weapon_083_s_1_1",
+      "w": 42,
+      "h": 42
+    },
+    "weapon_084": {
+      "atlas": "weapon_skin/weapon_084/skin_1.json",
+      "frame": "weapon_084_s_1",
+      "w": 22,
+      "h": 22
+    },
+    "weapon_089": {
+      "atlas": "weapon_skin/weapon_089/skin_1.json",
+      "frame": "sIde",
+      "w": 34,
+      "h": 34
+    },
+    "weapon_091": {
+      "atlas": "weapon_skin/weapon_091/skin_1.json",
+      "frame": "weapon_091_s_1",
+      "w": 29,
+      "h": 9
+    },
+    "weapon_093": {
+      "atlas": "weapon_skin/weapon_093/skin_1.json",
+      "frame": "weapon_093_s_1_0",
+      "w": 21,
+      "h": 9
+    },
+    "weapon_094": {
+      "atlas": "weapon_skin/weapon_094/skin_1.json",
+      "frame": "weapon_094_s_1",
+      "w": 28,
+      "h": 14
+    },
+    "weapon_095": {
+      "atlas": "weapon_skin/weapon_095/skin_1.json",
+      "frame": "weapon_095_s_1_11",
+      "w": 30,
+      "h": 30
+    },
+    "weapon_096": {
+      "atlas": "weapon_skin/weapon_096/skin_1.json",
+      "frame": "weapon_096_s_1",
+      "w": 11,
+      "h": 11
+    },
+    "weapon_097": {
+      "atlas": "weapon_skin/weapon_097/skin_1.json",
+      "frame": "weapon_097_s_1",
+      "w": 11,
+      "h": 13
+    },
+    "weapon_099": {
+      "atlas": "weapon_skin/weapon_099/skin_1.json",
+      "frame": "weapon_099_s_1",
+      "w": 22,
+      "h": 21
+    },
+    "weapon_100": {
+      "atlas": "weapon_skin/weapon_100/skin_1.json",
+      "frame": "weapon_100_s_1",
+      "w": 26,
+      "h": 11
+    },
+    "weapon_103": {
+      "atlas": "weapon_skin/weapon_103/skin_1.json",
+      "frame": "weapon_103_s_1",
+      "w": 27,
+      "h": 11
+    },
+    "weapon_104": {
+      "atlas": "weapon_skin/weapon_104/skin_1.json",
+      "frame": "weapon_104_s_1",
+      "w": 27,
+      "h": 11
+    },
+    "weapon_105": {
+      "atlas": "weapon_skin/weapon_105/skin_1.json",
+      "frame": "weapon_105_s_1",
+      "w": 23,
+      "h": 12
+    },
+    "weapon_108": {
+      "atlas": "weapon_skin/weapon_108/skin_1.json",
+      "frame": "weapon_108_sprite",
+      "w": 41,
+      "h": 14
+    },
+    "weapon_109": {
+      "atlas": "weapon_skin/weapon_109/skin_1.json",
+      "frame": "weapon_109_s_1",
+      "w": 19,
+      "h": 14
+    },
+    "weapon_111": {
+      "atlas": "weapon_skin/weapon_111/skin_1.json",
+      "frame": "weapon_111_s_1",
+      "w": 25,
+      "h": 12
+    },
+    "weapon_114": {
+      "atlas": "weapon_skin/weapon_114/skin_1.json",
+      "frame": "weapon_114_s_1_staff",
+      "w": 47,
+      "h": 15
+    },
+    "weapon_115": {
+      "atlas": "weapon_skin/weapon_115/skin_1.json",
+      "frame": "weapon_115_s_1",
+      "w": 45,
+      "h": 19
+    },
+    "weapon_116": {
+      "atlas": "weapon_skin/weapon_116/skin_1.json",
+      "frame": "weapon_116_s_1_idle_08",
+      "w": 102,
+      "h": 51
+    },
+    "weapon_120": {
+      "atlas": "weapon_skin/weapon_120/skin_1.json",
+      "frame": "weapon_120_sp_hold_s_1_6",
+      "w": 70,
+      "h": 71
+    },
+    "weapon_121": {
+      "atlas": "weapon_skin/weapon_121/skin_1.json",
+      "frame": "weapon_121_s_1",
+      "w": 35,
+      "h": 15
+    },
+    "weapon_122": {
+      "atlas": "weapon_skin/weapon_122/skin_1.json",
+      "frame": "weapon_122_s_1",
+      "w": 39,
+      "h": 39
+    },
+    "weapon_124": {
+      "atlas": "weapon_skin/weapon_124/skin_1.json",
+      "frame": "weapon_124_s_1",
+      "w": 23,
+      "h": 20
+    },
+    "weapon_125": {
+      "atlas": "weapon_skin/weapon_125/skin_1.json",
+      "frame": "weapon_125_s_1",
+      "w": 28,
+      "h": 6
+    },
+    "weapon_126": {
+      "atlas": "weapon_skin/weapon_126/skin_1.json",
+      "frame": "weapon_126_s_1",
+      "w": 17,
+      "h": 12
+    },
+    "weapon_127": {
+      "atlas": "weapon_skin/weapon_127/skin_1.json",
+      "frame": "weapon_127_s_1",
+      "w": 50,
+      "h": 13
+    },
+    "weapon_128": {
+      "atlas": "weapon_skin/weapon_128/skin_1.json",
+      "frame": "weapon_128_s_1_mode2_7",
+      "w": 51,
+      "h": 18
+    },
+    "weapon_129": {
+      "atlas": "weapon_skin/weapon_129/skin_1.json",
+      "frame": "weapon_129_explodes_s_1_3",
+      "w": 129,
+      "h": 130
+    },
+    "weapon_131": {
+      "atlas": "weapon_skin/weapon_131/skin_1.json",
+      "frame": "weapon_131_s_1_hole_1_3",
+      "w": 52,
+      "h": 31
+    },
+    "weapon_132": {
+      "atlas": "weapon_skin/weapon_132/skin_1.json",
+      "frame": "weapon_132_s_1",
+      "w": 47,
+      "h": 36
+    },
+    "weapon_134": {
+      "atlas": "weapon_skin/weapon_134/skin_1.json",
+      "frame": "weapon_134_pet_7",
+      "w": 33,
+      "h": 36
+    },
+    "weapon_135": {
+      "atlas": "weapon_skin/weapon_135/skin_1.json",
+      "frame": "weapon_135_s_1",
+      "w": 31,
+      "h": 17
+    },
+    "weapon_139": {
+      "atlas": "weapon_skin/weapon_139/skin_1.json",
+      "frame": "weapon_139_s_1",
+      "w": 26,
+      "h": 9
+    },
+    "weapon_140": {
+      "atlas": "weapon_skin/weapon_140/skin_1.json",
+      "frame": "weapon_140_s_1",
+      "w": 36,
+      "h": 17
+    },
+    "weapon_141": {
+      "atlas": "weapon_skin/weapon_141/skin_1.json",
+      "frame": "weapon_141_s_1",
+      "w": 32,
+      "h": 17
+    },
+    "weapon_145": {
+      "atlas": "weapon_skin/weapon_145/skin_1.json",
+      "frame": "weapon_145_s_1_shoot_5",
+      "w": 32,
+      "h": 71
+    },
+    "weapon_146": {
+      "atlas": "weapon_skin/weapon_146/skin_1.json",
+      "frame": "weapon_146_s_1",
+      "w": 24,
+      "h": 13
+    },
+    "weapon_147": {
+      "atlas": "weapon_skin/weapon_147/skin_1.json",
+      "frame": "weapon_147_s_1",
+      "w": 29,
+      "h": 14
+    },
+    "weapon_148": {
+      "atlas": "weapon_skin/weapon_148/skin_1.json",
+      "frame": "weapon_148_s_1",
+      "w": 22,
+      "h": 11
+    },
+    "weapon_154": {
+      "atlas": "weapon_skin/weapon_154/skin_1.json",
+      "frame": "weapon_154_s_1",
+      "w": 25,
+      "h": 8
+    },
+    "weapon_156": {
+      "atlas": "weapon_skin/weapon_156/skin_1.json",
+      "frame": "weapon_156_s_1",
+      "w": 27,
+      "h": 14
+    },
+    "weapon_159": {
+      "atlas": "weapon_skin/weapon_159/skin_1.json",
+      "frame": "weapon_159_s_1",
+      "w": 30,
+      "h": 19
+    },
+    "weapon_160": {
+      "atlas": "weapon_skin/weapon_160/skin_1.json",
+      "frame": "weapon_160_s_1",
+      "w": 46,
+      "h": 21
+    },
+    "weapon_161": {
+      "atlas": "weapon_skin/weapon_161/skin_1.json",
+      "frame": "weapon_161_s_1",
+      "w": 30,
+      "h": 11
+    },
+    "weapon_164": {
+      "atlas": "weapon_skin/weapon_164/skin_1.json",
+      "frame": "weapon_164_s_1",
+      "w": 15,
+      "h": 4
+    },
+    "weapon_165": {
+      "atlas": "weapon_skin/weapon_165/skin_1.json",
+      "frame": "weapon_165_s_1",
+      "w": 34,
+      "h": 15
+    },
+    "weapon_167": {
+      "atlas": "weapon_skin/weapon_167/skin_1.json",
+      "frame": "weapon_167_s_1_red",
+      "w": 17,
+      "h": 12
+    },
+    "weapon_169": {
+      "atlas": "weapon_skin/weapon_169/skin_1.json",
+      "frame": "weapon_169_s_1",
+      "w": 38,
+      "h": 9
+    },
+    "weapon_170": {
+      "atlas": "weapon_skin/weapon_170/skin_1.json",
+      "frame": "weapon_161_s_1",
+      "w": 18,
+      "h": 12
+    },
+    "weapon_171": {
+      "atlas": "weapon_skin/weapon_171/skin_1.json",
+      "frame": "weapon_171_s_1",
+      "w": 11,
+      "h": 5
+    },
+    "weapon_172": {
+      "atlas": "weapon_skin/weapon_172/skin_1.json",
+      "frame": "weapon_172_s_1_sprite_1",
+      "w": 53,
+      "h": 53
+    },
+    "weapon_175": {
+      "atlas": "weapon_skin/weapon_175/skin_1.json",
+      "frame": "weapon_175_s_1_snowmanking_6",
+      "w": 54,
+      "h": 67
+    },
+    "weapon_176": {
+      "atlas": "weapon_skin/weapon_176/skin_1.json",
+      "frame": "weapon_176_s_1_idle_11",
+      "w": 111,
+      "h": 37
+    },
+    "weapon_177": {
+      "atlas": "weapon_skin/weapon_177/skin_1.json",
+      "frame": "weapon_177_s_1",
+      "w": 19,
+      "h": 13
+    },
+    "weapon_179": {
+      "atlas": "weapon_skin/weapon_179/skin_1.json",
+      "frame": "weapon_179_s_1",
+      "w": 31,
+      "h": 12
+    },
+    "weapon_180": {
+      "atlas": "weapon_skin/weapon_180/skin_1.json",
+      "frame": "weapon_180_s_1",
+      "w": 28,
+      "h": 13
+    },
+    "weapon_181": {
+      "atlas": "weapon_skin/weapon_181/skin_1.json",
+      "frame": "weapon_181_s_1_sp_5",
+      "w": 45,
+      "h": 17
+    },
+    "weapon_182": {
+      "atlas": "weapon_skin/weapon_182/skin_1.json",
+      "frame": "weapon_182_s_1",
+      "w": 16,
+      "h": 9
+    },
+    "weapon_183": {
+      "atlas": "weapon_skin/weapon_183/skin_1.json",
+      "frame": "weapon_183_s_1",
+      "w": 16,
+      "h": 9
+    },
+    "weapon_190": {
+      "atlas": "weapon_skin/weapon_190/skin_1.json",
+      "frame": "weapon_190_s_1",
+      "w": 43,
+      "h": 25
+    },
+    "weapon_192": {
+      "atlas": "weapon_skin/weapon_192/skin_1.json",
+      "frame": "weapon_192_s_1",
+      "w": 50,
+      "h": 27
+    },
+    "weapon_194": {
+      "atlas": "weapon_skin/weapon_194/skin_1.json",
+      "frame": "weapon_194_s_1",
+      "w": 27,
+      "h": 27
+    },
+    "weapon_195": {
+      "atlas": "weapon_skin/weapon_195/skin_1.json",
+      "frame": "weapon_195_s_1",
+      "w": 27,
+      "h": 11
+    },
+    "weapon_197": {
+      "atlas": "weapon_skin/weapon_197/skin_1.json",
+      "frame": "weapon_197_s_1",
+      "w": 39,
+      "h": 15
+    },
+    "weapon_198": {
+      "atlas": "weapon_skin/weapon_198/skin_1.json",
+      "frame": "weapon_198_s_1",
+      "w": 30,
+      "h": 17
+    },
+    "weapon_200": {
+      "atlas": "weapon_skin/weapon_200/skin_1.json",
+      "frame": "weapon_200_s_1",
+      "w": 35,
+      "h": 15
+    },
+    "weapon_203": {
+      "atlas": "weapon_skin/weapon_203/skin_1.json",
+      "frame": "weapon_203_s_1",
+      "w": 34,
+      "h": 6
+    },
+    "weapon_205": {
+      "atlas": "weapon_skin/weapon_205/skin_1.json",
+      "frame": "weapon_205_s_1",
+      "w": 36,
+      "h": 5
+    },
+    "weapon_207": {
+      "atlas": "weapon_skin/weapon_207/skin_1.json",
+      "frame": "weapon_207_s_1",
+      "w": 32,
+      "h": 16
+    },
+    "weapon_210": {
+      "atlas": "weapon_skin/weapon_210/skin_1.json",
+      "frame": "weapon_210_s_1",
+      "w": 27,
+      "h": 7
+    },
+    "weapon_215": {
+      "atlas": "weapon_skin/weapon_215/skin_1.json",
+      "frame": "weapon_215_horse_s_1_25",
+      "w": 42,
+      "h": 49
+    },
+    "weapon_216": {
+      "atlas": "weapon_skin/weapon_216/skin_1.json",
+      "frame": "weapon_216_s_1",
+      "w": 29,
+      "h": 9
+    },
+    "weapon_220": {
+      "atlas": "weapon_skin/weapon_220/skin_1.json",
+      "frame": "weapon_220_s_1",
+      "w": 15,
+      "h": 13
+    },
+    "weapon_223": {
+      "atlas": "weapon_skin/weapon_223/skin_1.json",
+      "frame": "weapon_223_s_1",
+      "w": 19,
+      "h": 20
+    },
+    "weapon_224": {
+      "atlas": "weapon_skin/weapon_224/skin_1.json",
+      "frame": "weapon_224_s_1_4",
+      "w": 42,
+      "h": 42
+    },
+    "weapon_231": {
+      "atlas": "weapon_skin/weapon_231/skin_1.json",
+      "frame": "weapon_231_s_1",
+      "w": 27,
+      "h": 16
+    },
+    "weapon_233": {
+      "atlas": "weapon_skin/weapon_233/skin_1.json",
+      "frame": "weapon_233_s_1_eatting_7",
+      "w": 22,
+      "h": 20
+    },
+    "weapon_237": {
+      "atlas": "weapon_skin/weapon_237/skin_1.json",
+      "frame": "weapon_237_s_1_666",
+      "w": 18,
+      "h": 11
+    },
+    "weapon_239": {
+      "atlas": "weapon_skin/weapon_239/skin_1.json",
+      "frame": "weapon_239_s_1",
+      "w": 24,
+      "h": 10
+    },
+    "weapon_243": {
+      "atlas": "weapon_skin/weapon_243/skin_1.json",
+      "frame": "weapon_243_immune_s_1",
+      "w": 25,
+      "h": 28
+    },
+    "weapon_246": {
+      "atlas": "weapon_skin/weapon_246/skin_1.json",
+      "frame": "weapon_246_s_1",
+      "w": 56,
+      "h": 19
+    },
+    "weapon_247": {
+      "atlas": "weapon_skin/weapon_247/skin_1.json",
+      "frame": "weapon_247_s_1_9",
+      "w": 61,
+      "h": 61
+    },
+    "weapon_250": {
+      "atlas": "weapon_skin/weapon_250/skin_1.json",
+      "frame": "weapon_250_s_1_sprites_2",
+      "w": 56,
+      "h": 17
+    },
+    "weapon_253": {
+      "atlas": "weapon_skin/weapon_253/skin_1.json",
+      "frame": "weapon_253_s_1_1",
+      "w": 31,
+      "h": 17
+    },
+    "weapon_255": {
+      "atlas": "weapon_skin/weapon_255/skin_1.json",
+      "frame": "weapon_255_s_1",
+      "w": 77,
+      "h": 25
+    },
+    "weapon_260": {
+      "atlas": "weapon_skin/weapon_260/skin_1.json",
+      "frame": "weapon_260_s_1",
+      "w": 28,
+      "h": 14
+    },
+    "weapon_268": {
+      "atlas": "weapon_skin/weapon_268/skin_1.json",
+      "frame": "weapon_268_s_1",
+      "w": 66,
+      "h": 25
+    },
+    "weapon_270": {
+      "atlas": "weapon_skin/weapon_270/skin_1.json",
+      "frame": "weapon_270_s_special",
+      "w": 26,
+      "h": 34
+    },
+    "weapon_274": {
+      "atlas": "weapon_skin/weapon_274/skin_1.json",
+      "frame": "weapon_274_s_1_buff_2",
+      "w": 40,
+      "h": 24
+    },
+    "weapon_275": {
+      "atlas": "weapon_skin/weapon_275/skin_1.json",
+      "frame": "weapon_275_s_1",
+      "w": 20,
+      "h": 15
+    },
+    "weapon_277": {
+      "atlas": "weapon_skin/weapon_277/skin_1.json",
+      "frame": "weapon_277_s_1",
+      "w": 37,
+      "h": 17
+    },
+    "weapon_278": {
+      "atlas": "weapon_skin/weapon_278/skin_1.json",
+      "frame": "weapon_278_s_1",
+      "w": 40,
+      "h": 18
+    },
+    "weapon_292": {
+      "atlas": "weapon_skin/weapon_292/skin_1.json",
+      "frame": "weapon_292_s_1",
+      "w": 8,
+      "h": 4
+    },
+    "weapon_298": {
+      "atlas": "weapon_skin/weapon_298/skin_1.json",
+      "frame": "weapon_298_projectile_1",
+      "w": 37,
+      "h": 37
+    },
+    "weapon_299": {
+      "atlas": "weapon_skin/weapon_299/skin_1.json",
+      "frame": "weapon_299_s_1",
+      "w": 58,
+      "h": 21
+    },
+    "weapon_300": {
+      "atlas": "weapon_skin/weapon_300/skin_1.json",
+      "frame": "weapon_300_s_1",
+      "w": 24,
+      "h": 16
+    },
+    "weapon_302": {
+      "atlas": "weapon_skin/weapon_302/skin_1.json",
+      "frame": "weapon_302_s_fox_4",
+      "w": 34,
+      "h": 34
+    },
+    "weapon_306": {
+      "atlas": "weapon_skin/weapon_306/skin_1.json",
+      "frame": "weapon_306_s_1_anim_13",
+      "w": 60,
+      "h": 41
+    },
+    "weapon_307": {
+      "atlas": "weapon_skin/weapon_307/skin_1.json",
+      "frame": "weapon_307_s_1_0",
+      "w": 65,
+      "h": 28
+    },
+    "weapon_309": {
+      "atlas": "weapon_skin/weapon_309/skin_1.json",
+      "frame": "weapon_309_s_1",
+      "w": 41,
+      "h": 39
+    },
+    "weapon_310": {
+      "atlas": "weapon_skin/weapon_310/skin_1.json",
+      "frame": "weapon_310_s_1",
+      "w": 63,
+      "h": 14
+    },
+    "weapon_311": {
+      "atlas": "weapon_skin/weapon_311/skin_1.json",
+      "frame": "weapon_311_skin_1_hold_7",
+      "w": 60,
+      "h": 28
+    },
+    "weapon_314": {
+      "atlas": "weapon_skin/weapon_314/skin_1.json",
+      "frame": "weapon_314_s_1",
+      "w": 40,
+      "h": 18
+    },
+    "weapon_315": {
+      "atlas": "weapon_skin/weapon_315/skin_1.json",
+      "frame": "weapon_315_skin_1_0",
+      "w": 36,
+      "h": 15
+    },
+    "weapon_316": {
+      "atlas": "weapon_skin/weapon_316/skin_1.json",
+      "frame": "weapon_316_shield_s_1",
+      "w": 43,
+      "h": 76
+    },
+    "weapon_317": {
+      "atlas": "weapon_skin/weapon_317/skin_1.json",
+      "frame": "weapon_317_s_1_2",
+      "w": 32,
+      "h": 32
+    },
+    "weapon_320": {
+      "atlas": "weapon_skin/weapon_320/skin_1.json",
+      "frame": "weapon_320_s_laugh_2",
+      "w": 25,
+      "h": 26
+    },
+    "weapon_323": {
+      "atlas": "weapon_skin/weapon_323/skin_1.json",
+      "frame": "weapon_323_s_1",
+      "w": 50,
+      "h": 38
+    },
+    "weapon_324": {
+      "atlas": "weapon_skin/weapon_324/skin_1.json",
+      "frame": "weapon_324_s_1",
+      "w": 30,
+      "h": 16
+    },
+    "weapon_325": {
+      "atlas": "weapon_skin/weapon_325/skin_1.json",
+      "frame": "weapon_325_pcs_6",
+      "w": 7,
+      "h": 5
+    },
+    "weapon_326": {
+      "atlas": "weapon_skin/weapon_326/skin_1.json",
+      "frame": "weapon_326_s_1",
+      "w": 34,
+      "h": 13
+    },
+    "weapon_327": {
+      "atlas": "weapon_skin/weapon_327/skin_1.json",
+      "frame": "weapon_327_s_1",
+      "w": 31,
+      "h": 24
+    },
+    "weapon_329": {
+      "atlas": "weapon_skin/weapon_329/skin_1.json",
+      "frame": "weapon_329_s_1",
+      "w": 22,
+      "h": 11
+    },
+    "weapon_330": {
+      "atlas": "weapon_skin/weapon_330/skin_1.json",
+      "frame": "weapon_330_s_1",
+      "w": 34,
+      "h": 17
+    },
+    "weapon_332": {
+      "atlas": "weapon_skin/weapon_332/skin_1.json",
+      "frame": "weapon_332_s_1_0",
+      "w": 26,
+      "h": 11
+    },
+    "weapon_339": {
+      "atlas": "weapon_skin/weapon_339/skin_1.json",
+      "frame": "weapon_339_s_1_3",
+      "w": 13,
+      "h": 16
+    },
+    "weapon_343": {
+      "atlas": "weapon_skin/weapon_343/skin_1.json",
+      "frame": "s_ide",
+      "w": 39,
+      "h": 39
+    },
+    "weapon_345": {
+      "atlas": "weapon_skin/weapon_345/skin_1.json",
+      "frame": "weapon_345_skin_1_w",
+      "w": 31,
+      "h": 24
+    },
+    "weapon_346": {
+      "atlas": "weapon_skin/weapon_346/skin_1.json",
+      "frame": "weapon_346_s_1_sarvant_8",
+      "w": 28,
+      "h": 12
+    },
+    "weapon_351": {
+      "atlas": "weapon_skin/weapon_351/skin_1.json",
+      "frame": "weapon_351_s_1",
+      "w": 45,
+      "h": 13
+    },
+    "weapon_357": {
+      "atlas": "weapon_skin/weapon_357/skin_1.json",
+      "frame": "weapon_357_s_1",
+      "w": 64,
+      "h": 18
+    },
+    "weapon_358": {
+      "atlas": "weapon_skin/weapon_358/skin_1.json",
+      "frame": "weapon_358_s_1",
+      "w": 63,
+      "h": 17
+    },
+    "weapon_361": {
+      "atlas": "weapon_skin/weapon_361/skin_1.json",
+      "frame": "weapon_361_s_1",
+      "w": 50,
+      "h": 18
+    },
+    "weapon_363": {
+      "atlas": "weapon_skin/weapon_363/skin_1.json",
+      "frame": "weapon_363_s_1",
+      "w": 24,
+      "h": 28
+    },
+    "weapon_365": {
+      "atlas": "weapon_skin/weapon_365/skin_1.json",
+      "frame": "weapon_365_s_1",
+      "w": 17,
+      "h": 17
+    },
+    "weapon_366": {
+      "atlas": "weapon_skin/weapon_366/skin_1.json",
+      "frame": "weapon_366_s_1_1",
+      "w": 45,
+      "h": 38
+    },
+    "weapon_367": {
+      "atlas": "weapon_skin/weapon_367/skin_1.json",
+      "frame": "weapon_367_s_1_idle_8",
+      "w": 35,
+      "h": 33
+    },
+    "weapon_370": {
+      "atlas": "weapon_skin/weapon_370/skin_1.json",
+      "frame": "weapon_370_s_1",
+      "w": 41,
+      "h": 42
+    },
+    "weapon_371": {
+      "atlas": "weapon_skin/weapon_371/skin_1.json",
+      "frame": "weapon_371_s_max_charge_2",
+      "w": 53,
+      "h": 43
+    },
+    "weapon_372": {
+      "atlas": "weapon_skin/weapon_372/skin_1.json",
+      "frame": "weapon_372_skin_1",
+      "w": 35,
+      "h": 35
+    },
+    "weapon_374": {
+      "atlas": "weapon_skin/weapon_374/skin_1.json",
+      "frame": "weapon_374_s_1",
+      "w": 26,
+      "h": 26
+    },
+    "weapon_375": {
+      "atlas": "weapon_skin/weapon_375/skin_1.json",
+      "frame": "weapon_375_s_1",
+      "w": 25,
+      "h": 24
+    },
+    "weapon_376": {
+      "atlas": "weapon_skin/weapon_376/skin_1.json",
+      "frame": "weapon_376_s_1_2",
+      "w": 28,
+      "h": 5
+    },
+    "weapon_377": {
+      "atlas": "weapon_skin/weapon_377/skin_1.json",
+      "frame": "weapon_377_s_1",
+      "w": 39,
+      "h": 26
+    },
+    "weapon_378": {
+      "atlas": "weapon_skin/weapon_378/skin_1.json",
+      "frame": "weapon_378_s_1",
+      "w": 66,
+      "h": 66
+    },
+    "weapon_388": {
+      "atlas": "weapon_skin/weapon_388/skin_1.json",
+      "frame": "weapon_388_s_1",
+      "w": 61,
+      "h": 61
+    },
+    "weapon_392": {
+      "atlas": "weapon_skin/weapon_392/skin_1.json",
+      "frame": "weapon_392_s_1",
+      "w": 14,
+      "h": 20
+    },
+    "weapon_399": {
+      "atlas": "weapon_skin/weapon_399/skin_1.json",
+      "frame": "weapon_399_s_1",
+      "w": 28,
+      "h": 28
+    },
+    "weapon_400": {
+      "atlas": "weapon_skin/weapon_400/skin_1.json",
+      "frame": "weapon_400_s_1",
+      "w": 43,
+      "h": 34
+    },
+    "weapon_401": {
+      "atlas": "weapon_skin/weapon_401/skin_1.json",
+      "frame": "weapon_401_s_1",
+      "w": 21,
+      "h": 26
+    },
+    "weapon_402": {
+      "atlas": "weapon_skin/weapon_402/skin_1.json",
+      "frame": "weapon_402_s_1",
+      "w": 17,
+      "h": 11
+    },
+    "weapon_403": {
+      "atlas": "weapon_skin/weapon_403/skin_1.json",
+      "frame": "weapon_403_s_1",
+      "w": 63,
+      "h": 10
+    },
+    "weapon_404": {
+      "atlas": "weapon_skin/weapon_404/skin_1.json",
+      "frame": "weapon_404_s_1_1",
+      "w": 9,
+      "h": 13
+    },
+    "weapon_406": {
+      "atlas": "weapon_skin/weapon_406/skin_1.json",
+      "frame": "weapon_406_s_1_ani_20",
+      "w": 69,
+      "h": 30
+    },
+    "weapon_407": {
+      "atlas": "weapon_skin/weapon_407/skin_1.json",
+      "frame": "weapon_407_s_1",
+      "w": 33,
+      "h": 30
+    },
+    "weapon_411": {
+      "atlas": "weapon_skin/weapon_411/skin_1.json",
+      "frame": "weapon_411_s_1",
+      "w": 37,
+      "h": 22
+    },
+    "weapon_412": {
+      "atlas": "weapon_skin/weapon_412/skin_1.json",
+      "frame": "weapon_412_s_1_3",
+      "w": 21,
+      "h": 22
+    },
+    "weapon_413": {
+      "atlas": "weapon_skin/weapon_413/skin_1.json",
+      "frame": "weapon_413_s_1",
+      "w": 21,
+      "h": 16
+    },
+    "weapon_414": {
+      "atlas": "weapon_skin/weapon_414/skin_1.json",
+      "frame": "weapon_414_s_1",
+      "w": 34,
+      "h": 33
+    },
+    "weapon_cg_2": {
+      "atlas": "weapon_skin/weapon_cg_2/skin_1.json",
+      "frame": "weapon_cg_2_s_1",
+      "w": 41,
+      "h": 20
+    },
+    "weapon_lighter": {
+      "atlas": "weapon_skin/weapon_lighter/skin_1.json",
+      "frame": "weapon_lighter_s_1",
+      "w": 25,
+      "h": 33
+    },
+    "weapon_shower": {
+      "atlas": "weapon_skin/weapon_shower/skin_1.json",
+      "frame": "weapon_shower_s_1_1",
+      "w": 19,
+      "h": 13
+    },
+    "weapon_359": {
+      "atlas": "weapon_base/weapon.json",
+      "frame": "weapon_359",
+      "w": 24,
+      "h": 65
+    },
+    "weapon_389": {
+      "atlas": "weapon_base/weapon.json",
+      "frame": "weapon_389_0",
+      "w": 18,
+      "h": 24
+    },
+    "weapon_cg_0": {
+      "atlas": "weapon_base/weapon.json",
+      "frame": "weapon_cg_0",
+      "w": 38,
+      "h": 18
+    },
+    "weapon_cg_1": {
+      "atlas": "weapon_base/weapon.json",
+      "frame": "weapon_cg_1",
+      "w": 30,
+      "h": 17
+    },
+    "weapon_cg_3": {
+      "atlas": "weapon_base/weapon.json",
+      "frame": "weapon_cg_3",
+      "w": 41,
+      "h": 11
+    },
+    "transform_weapon_beheaded": {
+      "atlas": "weapon_base/weapon.json",
+      "frame": "beheaded_0_transform_weapon",
+      "w": 24,
+      "h": 24
+    },
+    "weapon_init_costumeprince": {
+      "atlas": "weapon_base/weapon.json",
+      "frame": "CostumePrince_Weapon_0",
+      "w": 15,
+      "h": 10
+    },
+    "weapon_init_trapmaster": {
+      "atlas": "weapon_base/weapon.json",
+      "frame": "weapon_init_trapMaster_0",
+      "w": 13,
+      "h": 10
+    },
+    "weapon_init_rangerxx11": {
+      "atlas": "weapon_base/weapon.json",
+      "frame": "ranger_11_init_weapon_0",
+      "w": 24,
+      "h": 14
+    },
+    "weapon_init_magexx12": {
+      "atlas": "weapon_base/weapon.json",
+      "frame": "mage_12_init_weapon_0",
+      "w": 17,
+      "h": 13
+    },
+    "weapon_init_airbenderxx7": {
+      "atlas": "weapon_base/weapon.json",
+      "frame": "weapon_init_airbenderxx7",
+      "w": 21,
+      "h": 23
+    },
+    "weapon_init_fighter": {
+      "atlas": "character/fighter/skin_9.json",
+      "frame": "weapon_init_fighterxx6_1",
+      "w": 14,
+      "h": 12
+    },
+    "weapon_init_robot": {
+      "atlas": "character/robot/skin_26.json",
+      "frame": "hero_c12_skin_26_init_weapon_0",
+      "w": 17,
+      "h": 17
+    }
+  },
+  "petAtlases": [
+    {
+      "id": "necromancy",
+      "atlas": "pet/necromancy.json",
+      "framesCount": 51
+    },
+    {
+      "id": "necromancy_s1",
+      "atlas": "pet/necromancy_s1.json",
+      "framesCount": 148
+    },
+    {
+      "id": "relic_scarab_fire",
+      "atlas": "pet/relic_scarab_fire.json",
+      "framesCount": 12
+    },
+    {
+      "id": "relic_scarab_ice",
+      "atlas": "pet/relic_scarab_ice.json",
+      "framesCount": 12
+    },
+    {
+      "id": "relic_scarab_poison",
+      "atlas": "pet/relic_scarab_poison.json",
+      "framesCount": 12
+    },
+    {
+      "id": "skeleton_03",
+      "atlas": "pet/skeleton_03.json",
+      "framesCount": 25
+    },
+    {
+      "id": "skeleton_04",
+      "atlas": "pet/skeleton_04.json",
+      "framesCount": 9
+    },
+    {
+      "id": "skeleton_05",
+      "atlas": "pet/skeleton_05.json",
+      "framesCount": 9
+    },
+    {
+      "id": "snowfoxgolden",
+      "atlas": "pet/snowfoxgolden.json",
+      "framesCount": 22
+    },
+    {
+      "id": "snowfoxgolden_s1",
+      "atlas": "pet/snowfoxgolden_s1.json",
+      "framesCount": 24
+    },
+    {
+      "id": "snowman",
+      "atlas": "pet/snowman.json",
+      "framesCount": 7
+    },
+    {
+      "id": "snowman_s1",
+      "atlas": "pet/snowman_s1.json",
+      "framesCount": 7
+    },
+    {
+      "id": "vcmech",
+      "atlas": "pet/vcmech.json",
+      "framesCount": 9
+    },
+    {
+      "id": "vcmech_s1",
+      "atlas": "pet/vcmech_s1.json",
+      "framesCount": 17
+    },
+    {
+      "id": "vine",
+      "atlas": "pet/vine.json",
+      "framesCount": 6
+    },
+    {
+      "id": "vine_s10",
+      "atlas": "pet/vine_s10.json",
+      "framesCount": 10
+    },
+    {
+      "id": "vine_s11",
+      "atlas": "pet/vine_s11.json",
+      "framesCount": 4
+    },
+    {
+      "id": "vine_s12",
+      "atlas": "pet/vine_s12.json",
+      "framesCount": 21
+    },
+    {
+      "id": "vine_s13",
+      "atlas": "pet/vine_s13.json",
+      "framesCount": 9
+    },
+    {
+      "id": "vine_s14",
+      "atlas": "pet/vine_s14.json",
+      "framesCount": 22
+    },
+    {
+      "id": "vine_s15",
+      "atlas": "pet/vine_s15.json",
+      "framesCount": 6
+    },
+    {
+      "id": "vine_s16",
+      "atlas": "pet/vine_s16.json",
+      "framesCount": 4
+    },
+    {
+      "id": "vine_s17",
+      "atlas": "pet/vine_s17.json",
+      "framesCount": 20
+    },
+    {
+      "id": "vine_s18",
+      "atlas": "pet/vine_s18.json",
+      "framesCount": 6
+    },
+    {
+      "id": "vine_s19",
+      "atlas": "pet/vine_s19.json",
+      "framesCount": 66
+    },
+    {
+      "id": "vine_s2",
+      "atlas": "pet/vine_s2.json",
+      "framesCount": 25
+    },
+    {
+      "id": "vine_s20",
+      "atlas": "pet/vine_s20.json",
+      "framesCount": 45
+    },
+    {
+      "id": "vine_s22",
+      "atlas": "pet/vine_s22.json",
+      "framesCount": 8
+    },
+    {
+      "id": "vine_s24",
+      "atlas": "pet/vine_s24.json",
+      "framesCount": 16
+    },
+    {
+      "id": "vine_s26",
+      "atlas": "pet/vine_s26.json",
+      "framesCount": 18
+    },
+    {
+      "id": "vine_s27",
+      "atlas": "pet/vine_s27.json",
+      "framesCount": 3
+    },
+    {
+      "id": "vine_s29",
+      "atlas": "pet/vine_s29.json",
+      "framesCount": 3
+    },
+    {
+      "id": "vine_s4",
+      "atlas": "pet/vine_s4.json",
+      "framesCount": 6
+    },
+    {
+      "id": "vine_s5",
+      "atlas": "pet/vine_s5.json",
+      "framesCount": 3
+    },
+    {
+      "id": "vine_s6",
+      "atlas": "pet/vine_s6.json",
+      "framesCount": 3
+    },
+    {
+      "id": "vine_s7",
+      "atlas": "pet/vine_s7.json",
+      "framesCount": 4
+    },
+    {
+      "id": "vine_s8",
+      "atlas": "pet/vine_s8.json",
+      "framesCount": 2
+    },
+    {
+      "id": "vine_s9",
+      "atlas": "pet/vine_s9.json",
+      "framesCount": 17
+    },
+    {
+      "id": "wolf_1_skin_0",
+      "atlas": "pet_skin/wolf_1/skin_0.json",
+      "framesCount": 32
+    },
+    {
+      "id": "wolf_1_skin_10",
+      "atlas": "pet_skin/wolf_1/skin_10.json",
+      "framesCount": 14
+    },
+    {
+      "id": "wolf_1_skin_11",
+      "atlas": "pet_skin/wolf_1/skin_11.json",
+      "framesCount": 21
+    },
+    {
+      "id": "wolf_1_skin_12",
+      "atlas": "pet_skin/wolf_1/skin_12.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_1_skin_13",
+      "atlas": "pet_skin/wolf_1/skin_13.json",
+      "framesCount": 24
+    },
+    {
+      "id": "wolf_1_skin_14",
+      "atlas": "pet_skin/wolf_1/skin_14.json",
+      "framesCount": 11
+    },
+    {
+      "id": "wolf_1_skin_15",
+      "atlas": "pet_skin/wolf_1/skin_15.json",
+      "framesCount": 32
+    },
+    {
+      "id": "wolf_1_skin_16",
+      "atlas": "pet_skin/wolf_1/skin_16.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_1_skin_17",
+      "atlas": "pet_skin/wolf_1/skin_17.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_1_skin_19",
+      "atlas": "pet_skin/wolf_1/skin_19.json",
+      "framesCount": 21
+    },
+    {
+      "id": "wolf_1_skin_2",
+      "atlas": "pet_skin/wolf_1/skin_2.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_1_skin_20",
+      "atlas": "pet_skin/wolf_1/skin_20.json",
+      "framesCount": 32
+    },
+    {
+      "id": "wolf_1_skin_22",
+      "atlas": "pet_skin/wolf_1/skin_22.json",
+      "framesCount": 14
+    },
+    {
+      "id": "wolf_1_skin_24",
+      "atlas": "pet_skin/wolf_1/skin_24.json",
+      "framesCount": 23
+    },
+    {
+      "id": "wolf_1_skin_26",
+      "atlas": "pet_skin/wolf_1/skin_26.json",
+      "framesCount": 36
+    },
+    {
+      "id": "wolf_1_skin_27",
+      "atlas": "pet_skin/wolf_1/skin_27.json",
+      "framesCount": 33
+    },
+    {
+      "id": "wolf_1_skin_29",
+      "atlas": "pet_skin/wolf_1/skin_29.json",
+      "framesCount": 64
+    },
+    {
+      "id": "wolf_1_skin_3",
+      "atlas": "pet_skin/wolf_1/skin_3.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_1_skin_4",
+      "atlas": "pet_skin/wolf_1/skin_4.json",
+      "framesCount": 19
+    },
+    {
+      "id": "wolf_1_skin_5",
+      "atlas": "pet_skin/wolf_1/skin_5.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_1_skin_6",
+      "atlas": "pet_skin/wolf_1/skin_6.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_1_skin_7",
+      "atlas": "pet_skin/wolf_1/skin_7.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_1_skin_8",
+      "atlas": "pet_skin/wolf_1/skin_8.json",
+      "framesCount": 8
+    },
+    {
+      "id": "wolf_1_skin_9",
+      "atlas": "pet_skin/wolf_1/skin_9.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_2_skin_0",
+      "atlas": "pet_skin/wolf_2/skin_0.json",
+      "framesCount": 32
+    },
+    {
+      "id": "wolf_2_skin_10",
+      "atlas": "pet_skin/wolf_2/skin_10.json",
+      "framesCount": 14
+    },
+    {
+      "id": "wolf_2_skin_11",
+      "atlas": "pet_skin/wolf_2/skin_11.json",
+      "framesCount": 21
+    },
+    {
+      "id": "wolf_2_skin_12",
+      "atlas": "pet_skin/wolf_2/skin_12.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_2_skin_13",
+      "atlas": "pet_skin/wolf_2/skin_13.json",
+      "framesCount": 24
+    },
+    {
+      "id": "wolf_2_skin_14",
+      "atlas": "pet_skin/wolf_2/skin_14.json",
+      "framesCount": 11
+    },
+    {
+      "id": "wolf_2_skin_15",
+      "atlas": "pet_skin/wolf_2/skin_15.json",
+      "framesCount": 32
+    },
+    {
+      "id": "wolf_2_skin_16",
+      "atlas": "pet_skin/wolf_2/skin_16.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_2_skin_17",
+      "atlas": "pet_skin/wolf_2/skin_17.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_2_skin_19",
+      "atlas": "pet_skin/wolf_2/skin_19.json",
+      "framesCount": 21
+    },
+    {
+      "id": "wolf_2_skin_2",
+      "atlas": "pet_skin/wolf_2/skin_2.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_2_skin_20",
+      "atlas": "pet_skin/wolf_2/skin_20.json",
+      "framesCount": 32
+    },
+    {
+      "id": "wolf_2_skin_22",
+      "atlas": "pet_skin/wolf_2/skin_22.json",
+      "framesCount": 14
+    },
+    {
+      "id": "wolf_2_skin_24",
+      "atlas": "pet_skin/wolf_2/skin_24.json",
+      "framesCount": 15
+    },
+    {
+      "id": "wolf_2_skin_26",
+      "atlas": "pet_skin/wolf_2/skin_26.json",
+      "framesCount": 33
+    },
+    {
+      "id": "wolf_2_skin_27",
+      "atlas": "pet_skin/wolf_2/skin_27.json",
+      "framesCount": 33
+    },
+    {
+      "id": "wolf_2_skin_29",
+      "atlas": "pet_skin/wolf_2/skin_29.json",
+      "framesCount": 64
+    },
+    {
+      "id": "wolf_2_skin_3",
+      "atlas": "pet_skin/wolf_2/skin_3.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_2_skin_4",
+      "atlas": "pet_skin/wolf_2/skin_4.json",
+      "framesCount": 19
+    },
+    {
+      "id": "wolf_2_skin_5",
+      "atlas": "pet_skin/wolf_2/skin_5.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_2_skin_6",
+      "atlas": "pet_skin/wolf_2/skin_6.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_2_skin_7",
+      "atlas": "pet_skin/wolf_2/skin_7.json",
+      "framesCount": 16
+    },
+    {
+      "id": "wolf_2_skin_8",
+      "atlas": "pet_skin/wolf_2/skin_8.json",
+      "framesCount": 8
+    },
+    {
+      "id": "wolf_2_skin_9",
+      "atlas": "pet_skin/wolf_2/skin_9.json",
+      "framesCount": 16
+    }
+  ],
+  "mountAtlases": [
+    {
+      "id": "bear",
+      "atlas": "mount/bear.json",
+      "framesCount": 15
+    },
+    {
+      "id": "bear_s1",
+      "atlas": "mount/bear_s1.json",
+      "framesCount": 16
+    },
+    {
+      "id": "bear_s10",
+      "atlas": "mount/bear_s10.json",
+      "framesCount": 9
+    },
+    {
+      "id": "bear_s11",
+      "atlas": "mount/bear_s11.json",
+      "framesCount": 40
+    },
+    {
+      "id": "bear_s12",
+      "atlas": "mount/bear_s12.json",
+      "framesCount": 13
+    },
+    {
+      "id": "bear_s13",
+      "atlas": "mount/bear_s13.json",
+      "framesCount": 26
+    },
+    {
+      "id": "bear_s14",
+      "atlas": "mount/bear_s14.json",
+      "framesCount": 5
+    },
+    {
+      "id": "bear_s15",
+      "atlas": "mount/bear_s15.json",
+      "framesCount": 15
+    },
+    {
+      "id": "bear_s16",
+      "atlas": "mount/bear_s16.json",
+      "framesCount": 21
+    },
+    {
+      "id": "bear_s17",
+      "atlas": "mount/bear_s17.json",
+      "framesCount": 21
+    },
+    {
+      "id": "bear_s18",
+      "atlas": "mount/bear_s18.json",
+      "framesCount": 15
+    },
+    {
+      "id": "bear_s19",
+      "atlas": "mount/bear_s19.json",
+      "framesCount": 25
+    },
+    {
+      "id": "bear_s2",
+      "atlas": "mount/bear_s2.json",
+      "framesCount": 25
+    },
+    {
+      "id": "bear_s20",
+      "atlas": "mount/bear_s20.json",
+      "framesCount": 58
+    },
+    {
+      "id": "bear_s22",
+      "atlas": "mount/bear_s22.json",
+      "framesCount": 27
+    },
+    {
+      "id": "bear_s24",
+      "atlas": "mount/bear_s24.json",
+      "framesCount": 26
+    },
+    {
+      "id": "bear_s26",
+      "atlas": "mount/bear_s26.json",
+      "framesCount": 30
+    },
+    {
+      "id": "bear_s27",
+      "atlas": "mount/bear_s27.json",
+      "framesCount": 27
+    },
+    {
+      "id": "bear_s29",
+      "atlas": "mount/bear_s29.json",
+      "framesCount": 15
+    },
+    {
+      "id": "bear_s4",
+      "atlas": "mount/bear_s4.json",
+      "framesCount": 25
+    },
+    {
+      "id": "bear_s5",
+      "atlas": "mount/bear_s5.json",
+      "framesCount": 15
+    },
+    {
+      "id": "bear_s6",
+      "atlas": "mount/bear_s6.json",
+      "framesCount": 17
+    },
+    {
+      "id": "bear_s7",
+      "atlas": "mount/bear_s7.json",
+      "framesCount": 22
+    },
+    {
+      "id": "bear_s8",
+      "atlas": "mount/bear_s8.json",
+      "framesCount": 29
+    },
+    {
+      "id": "bear_s9",
+      "atlas": "mount/bear_s9.json",
+      "framesCount": 21
+    },
+    {
+      "id": "boar",
+      "atlas": "mount/boar.json",
+      "framesCount": 7
+    },
+    {
+      "id": "boar2",
+      "atlas": "mount/boar2.json",
+      "framesCount": 7
+    },
+    {
+      "id": "mcristal",
+      "atlas": "mount/mcristal.json",
+      "framesCount": 7
+    },
+    {
+      "id": "mcristalgold",
+      "atlas": "mount/mcristalgold.json",
+      "framesCount": 7
+    },
+    {
+      "id": "spider",
+      "atlas": "mount/spider.json",
+      "framesCount": 14
+    },
+    {
+      "id": "varkolyn",
+      "atlas": "mount/varkolyn.json",
+      "framesCount": 7
+    }
+  ]
+}

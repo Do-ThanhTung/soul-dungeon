@@ -1,5 +1,6 @@
 node_modules/
 dist/
+graphify-out/
 ios/
 packaging/electron/node_modules/
 packaging/electron/web/

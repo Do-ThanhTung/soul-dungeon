@@ -1,10 +1,16 @@
-import buffsRaw from './buffs.json';
 import type { BuffConfig } from '../core/types';
 import { ACHIEVEMENTS, type AchievementConfig, type AchievementMetric } from './achievements';
+import buffsRaw from './buffs.json';
 import {
   CHARACTERS,
+  TOTAL_CHARACTER_COUNT,
+  TOTAL_SKIN_COUNT,
   getCharacterById,
+  getCharacterDisplayName,
+  getHeroSkill,
   getHeroSkin,
+  normalizeHeroId,
+  withSelectedHeroSkill,
   type Character,
   type HeroRarity,
   type Skin
@@ -31,17 +37,29 @@ import {
   getModifierById,
   getTodayDateKey,
   type GameMode,
+  type GameModeId,
   type ModifierConfig
 } from './modes';
-import { PETS, getPetById, getPetSkin, type Pet, type PetBehavior } from './pets';
+import {
+  PETS,
+  getPetById,
+  getPetSkin,
+  normalizePetId,
+  type Pet,
+  type PetBehavior
+} from './pets';
 import { SKILLS, getSkillById, type Skill, type SkillBehavior } from './skills';
 import {
+  DROPPABLE_WEAPONS,
   RARITY_ORDER,
+  TOTAL_WEAPON_COUNT,
   WEAPONS,
   canMergeWeapons,
   getChestWeaponChoices,
   getRandomWeaponWeighted,
   getWeaponById,
+  getWeaponDisplayName,
+  getWeaponIntroText,
   getWeaponRarityColor,
   getWeaponRarityLabelVi,
   mergeWeapons,
@@ -54,6 +72,7 @@ export {
   ACHIEVEMENTS,
   BOSSES,
   CHARACTERS,
+  DROPPABLE_WEAPONS,
   ENEMIES,
   GAME_MODES,
   GARDEN_PLANTS,
@@ -63,13 +82,18 @@ export {
   PETS,
   RARITY_ORDER,
   SKILLS,
+  TOTAL_CHARACTER_COUNT,
+  TOTAL_SKIN_COUNT,
+  TOTAL_WEAPON_COUNT,
   WEAPONS,
   canMergeWeapons,
   getBossForFloor,
   getCharacterById,
+  getCharacterDisplayName,
   getChestWeaponChoices,
   getDailyChallengeSetup,
   getEnemyById,
+  getHeroSkill,
   getHeroSkin,
   getModeById,
   getModifierById,
@@ -80,7 +104,12 @@ export {
   getSpawnableEnemies,
   getTodayDateKey,
   getWeaponById,
-  mergeWeapons
+  getWeaponDisplayName,
+  getWeaponIntroText,
+  mergeWeapons,
+  normalizeHeroId,
+  normalizePetId,
+  withSelectedHeroSkill
 };
 
 export type {
@@ -89,6 +118,7 @@ export type {
   Character,
   ExtendedBossConfig,
   GameMode,
+  GameModeId,
   GardenPlantConfig,
   HeroRarity,
   MechConfig,

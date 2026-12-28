@@ -1,5 +1,7 @@
-import enemiesJson from './enemies.json';
+import { getLang, loc, tr, type LocalizedText } from '../core/i18n';
 import type { BossConfig, EnemyConfig } from '../core/types';
+import enemiesJson from './enemies.json';
+import rawMountsPack from './mounts.json';
 
 export const ENEMIES: EnemyConfig[] = enemiesJson as EnemyConfig[];
 
@@ -122,65 +124,111 @@ export interface MechConfig {
   bulletColor: string;
   explosiveRadius: number;
   spriteKey: string;
+  atlasUrl?: string;
   description: string;
 }
 
 export const MECHS: MechConfig[] = [
   {
     id: 'iron_titan',
-    name: 'Giáp Máy Titan',
-    price: 1500,
+    name: 'Giáp Máy Titan (VC Mech)',
+    price: 1200,
     hp: 18,
-    speed: 78,
+    speed: 80,
     weaponDamage: 9,
     fireRate: 4.5,
     bulletColor: '#ff9f1c',
     explosiveRadius: 0,
     spriteKey: 'mech_titan',
+    atlasUrl: 'pet/vcmech.json',
     description: 'Giáp 18 HP riêng, súng máy hạng nặng không tốn năng lượng. Hết máu tự nổ!'
   },
   {
     id: 'plasma_walker',
-    name: 'Chiến Cơ Plasma',
-    price: 3000,
+    name: 'Chiến Cơ Plasma (VC Mech S1)',
+    price: 2200,
     hp: 24,
-    speed: 86,
+    speed: 88,
     weaponDamage: 14,
-    fireRate: 2.2,
+    fireRate: 2.3,
     bulletColor: '#00f5d4',
     explosiveRadius: 28,
     spriteKey: 'mech_plasma',
+    atlasUrl: 'pet/vcmech_s1.json',
     description: 'Giáp 24 HP, đại bác Plasma nổ AoE cực mạnh. Hết máu phát nổ dọn quái!'
   }
 ];
 
 export interface MountConfig {
   id: string;
-  name: string;
+  nameI18n: LocalizedText;
+  readonly name: string;
   price: number;
+  hp: number;
   speedBonus: number;
   spriteKey: string;
-  description: string;
+  atlasUrl: string;
+  readonly description: string;
 }
 
-export const MOUNTS: MountConfig[] = [
-  {
-    id: 'boar',
-    name: 'Heo Rừng Chiến',
-    price: 800,
-    speedBonus: 0.28,
-    spriteKey: 'mount_boar',
-    description: 'Tăng +28% tốc độ di chuyển. Bị trúng đòn sẽ đỡ 1 hit và hất xuống thú.'
-  },
-  {
-    id: 'horse',
-    name: 'Chiến Mã Bạch Long',
-    price: 1600,
-    speedBonus: 0.42,
-    spriteKey: 'mount_horse',
-    description: 'Tăng +42% tốc độ phi nước đại. Đỡ 1 đòn chí mạng rồi hạ thú cưỡi.'
-  }
-];
+// Build MOUNTS directly from data/mounts.json!
+const mountJsonFiles = ((rawMountsPack as { files: string[] }).files ?? []).filter((f) =>
+  f.endsWith('.json')
+);
+
+const MOUNT_CATALOG_META: Record<
+  string,
+  { en: string; vi: string; price: number; hp: number; speedBonus: number; fallback: string }
+> = {
+  boar: { en: 'Wild Boar', vi: 'Heo Rừng Chiến', price: 500, hp: 5, speedBonus: 0.28, fallback: 'mount_boar' },
+  boar2: { en: 'Dire Boar', vi: 'Heo Rừng Giáp Sắt', price: 800, hp: 8, speedBonus: 0.34, fallback: 'mount_boar' },
+  spider: { en: 'Crystal Spider', vi: 'Nhện Tinh Thể', price: 1000, hp: 7, speedBonus: 0.38, fallback: 'mount_horse' },
+  varkolyn: { en: 'Varkolyn Beast', vi: 'Quái Thú Varkolyn', price: 1400, hp: 10, speedBonus: 0.42, fallback: 'mount_horse' },
+  mcristal: { en: 'Crystal Beetle', vi: 'Bọ Giáp Pha Lê', price: 1200, hp: 12, speedBonus: 0.26, fallback: 'mount_boar' },
+  mcristalgold: { en: 'Golden Beetle', vi: 'Bọ Giáp Hoàng Kim', price: 1800, hp: 15, speedBonus: 0.36, fallback: 'mount_horse' },
+  bear: { en: 'Dire Bear', vi: 'Gấu Chiến Cổ Đại', price: 1100, hp: 12, speedBonus: 0.32, fallback: 'mount_boar' }
+};
+
+export const MOUNTS: MountConfig[] = mountJsonFiles.map((file) => {
+  const stem = file.replace(/\.json$/, '');
+  const baseMeta = MOUNT_CATALOG_META[stem];
+  const bearSkinMatch = stem.match(/^bear_s(\d+)$/);
+
+  const enName = baseMeta
+    ? baseMeta.en
+    : bearSkinMatch
+      ? `Dire Bear (Skin #${bearSkinMatch[1]})`
+      : stem;
+  const viName = baseMeta
+    ? baseMeta.vi
+    : bearSkinMatch
+      ? `Gấu Chiến (Skin #${bearSkinMatch[1]})`
+      : stem;
+  const price = baseMeta ? baseMeta.price : 900;
+  const hp = baseMeta ? baseMeta.hp : 11;
+  const speedBonus = baseMeta ? baseMeta.speedBonus : 0.34;
+  const spriteKey = baseMeta ? baseMeta.fallback : 'mount_boar';
+
+  return {
+    id: stem,
+    nameI18n: { en: enName, vi: viName },
+    get name(): string {
+      return loc(this.nameI18n, getLang(), stem);
+    },
+    price,
+    hp,
+    speedBonus,
+    spriteKey,
+    atlasUrl: `mount/${file}`,
+    get description(): string {
+      const pct = Math.round(speedBonus * 100);
+      return tr(
+        `Giáp thú ${hp} HP · Tăng +${pct}% tốc độ di chuyển (assets/mount/${file}).`,
+        `Mount HP ${hp} · +${pct}% movement speed (assets/mount/${file}).`
+      );
+    }
+  };
+});
 
 export interface GardenPlantConfig {
   id: 'gem_tree' | 'hp_flower' | 'damage_herb';

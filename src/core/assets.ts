@@ -961,12 +961,22 @@ function createProceduralSprites(): Record<string, HTMLCanvasElement> {
 
 import { CUSTOM_SPRITES } from '../data/assetsManifest';
 import { CHARACTERS } from '../data/characters';
+import type { Weapon } from '../data/weapons';
 import { AnimationBank, type AnimatedSheet } from './animation';
+import {
+  drawAtlasFrame,
+  drawAtlasFrameCentered,
+  drawAtlasWeaponInHand,
+  loadAtlas,
+  pickAtlasAnimFrame,
+  requestAtlas,
+  type LoadedAtlas
+} from './atlas';
 import { createStep4Sprites } from './spritesStep4';
 
 export class AssetManager {
   private sprites = new Map<string, SpriteSource>();
-  public readonly animBank = new AnimationBank('/assets');
+  public readonly animBank = new AnimationBank('./assets');
   private flashCanvas: HTMLCanvasElement;
   private flashCtx: CanvasRenderingContext2D | null;
 
@@ -985,8 +995,10 @@ export class AssetManager {
     this.flashCtx = this.flashCanvas.getContext('2d');
 
     this.loadManifestOverrides();
-    // Non-blocking background preload of all 16 Soul Knight character sprite sheets
-    void this.animBank.preload(CHARACTERS.map((c) => c.id));
+    // Background preload of default skin_0 atlases for the first batch of characters
+    for (let i = 0; i < Math.min(16, CHARACTERS.length); i++) {
+      void loadAtlas(CHARACTERS[i].atlasUrl);
+    }
   }
 
   private loadManifestOverrides(): void {
@@ -997,12 +1009,137 @@ export class AssetManager {
           this.sprites.set(key, img);
         }
       };
-      img.src = `/assets/sprites/${key}.png`;
+      img.src = `./assets/sprites/${key}.png`;
     }
   }
 
   public get(key: string): SpriteSource | undefined {
     return this.sprites.get(key);
+  }
+
+  public getAtlas(atlasUrl: string, eagerEffects = false, requiredFrame?: string): LoadedAtlas | undefined {
+    if (!atlasUrl) return undefined;
+    return requestAtlas(atlasUrl, { eagerEffects, requiredFrame });
+  }
+
+  public preloadAtlas(atlasUrl: string, eagerEffects = false): Promise<LoadedAtlas | null> {
+    if (!atlasUrl) return Promise.resolve(null);
+    return loadAtlas(atlasUrl, { eagerEffects });
+  }
+
+  /**
+   * Draws an animated Soul Knight 8.9.0 entity (character skin, pet, or mount) onto a UI <canvas>,
+   * automatically falling back to procedural sprite only if the atlas has not loaded yet.
+   */
+  public drawAtlasPortraitOnCanvas(
+    cv: HTMLCanvasElement,
+    atlasUrl: string,
+    fallbackKey: string,
+    timeSec: number,
+    state: 'idle' | 'run' = 'idle'
+  ): void {
+    const c2d = cv.getContext('2d');
+    if (!c2d) return;
+    c2d.imageSmoothingEnabled = false;
+    c2d.clearRect(0, 0, cv.width, cv.height);
+
+    const atlas = atlasUrl ? this.getAtlas(atlasUrl) : undefined;
+    if (atlas) {
+      const fname = pickAtlasAnimFrame(atlas, state, timeSec);
+      if (fname && atlas.frames[fname]) {
+        const fr = atlas.frames[fname];
+        const cellH = Math.max(fr.h, Math.min(atlas.cellHeight || 40, fr.h + 10));
+        const scale = Math.min((cv.width * 0.84) / Math.max(16, fr.w), (cv.height * 0.84) / Math.max(16, cellH));
+        if (drawAtlasFrame(c2d, atlas, fname, cv.width * 0.5, cv.height - 4, scale, false)) {
+          return;
+        }
+      }
+    }
+
+    const suffix = Math.floor(timeSec * 2.4) % 2 === 1 ? '_f2' : '';
+    const sp = this.get(`${fallbackKey}${suffix}`) ?? this.get(fallbackKey);
+    if (sp) {
+      c2d.drawImage(sp, 4, 4, cv.width - 8, cv.height - 8);
+    }
+  }
+
+  /**
+   * Draws a real Soul Knight 8.9.0 weapon sprite onto a UI <canvas> (Codex, Chest, HUD), with fallback.
+   */
+  public drawWeaponOnCanvas(cv: HTMLCanvasElement, weapon: Weapon): void {
+    const c2d = cv.getContext('2d');
+    if (!c2d) return;
+    c2d.imageSmoothingEnabled = false;
+    c2d.clearRect(0, 0, cv.width, cv.height);
+
+    const atlas = weapon.atlasUrl
+      ? this.getAtlas(weapon.atlasUrl, false, weapon.atlasFrame)
+      : undefined;
+    if (atlas && weapon.atlasFrame) {
+      if (
+        drawAtlasFrameCentered(
+          c2d,
+          atlas,
+          weapon.atlasFrame,
+          cv.width * 0.5,
+          cv.height * 0.5,
+          cv.width * 0.82,
+          cv.height * 0.82
+        )
+      ) {
+        return;
+      }
+    }
+
+    const sp = this.get(weapon.spriteKey);
+    if (sp) {
+      c2d.drawImage(sp, 4, 4, cv.width - 8, cv.height - 8);
+    }
+  }
+
+  /**
+   * Draws a real weapon sprite in world space (floor pickup, shop table).
+   */
+  public drawWeaponInWorld(
+    ctx: CanvasRenderingContext2D,
+    weapon: Weapon,
+    centerX: number,
+    centerY: number,
+    maxBox = 16
+  ): void {
+    const atlas = weapon.atlasUrl
+      ? this.getAtlas(weapon.atlasUrl, false, weapon.atlasFrame)
+      : undefined;
+    if (atlas && weapon.atlasFrame) {
+      if (drawAtlasFrameCentered(ctx, atlas, weapon.atlasFrame, centerX, centerY, maxBox, maxBox)) {
+        return;
+      }
+    }
+    const sp = this.get(weapon.spriteKey);
+    if (sp) {
+      ctx.drawImage(sp, Math.round(centerX - maxBox * 0.5), Math.round(centerY - maxBox * 0.5), maxBox, maxBox);
+    }
+  }
+
+  /**
+   * Draws an equipped weapon in the player's rotated hand coordinate space.
+   */
+  public drawHeldWeapon(ctx: CanvasRenderingContext2D, weapon: Weapon, offsetX: number): void {
+    const atlas = weapon.atlasUrl
+      ? this.getAtlas(weapon.atlasUrl, false, weapon.atlasFrame)
+      : undefined;
+    if (atlas && weapon.atlasFrame) {
+      if (drawAtlasWeaponInHand(ctx, atlas, weapon.atlasFrame, offsetX, 21)) {
+        return;
+      }
+    }
+    const sp = this.get(weapon.spriteKey);
+    if (sp) {
+      ctx.drawImage(sp, offsetX - 4, -8, 16, 16);
+    } else {
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(offsetX, -2, 8, 4);
+    }
   }
 
   /** Renders a crisp white silhouette hit-flash matching the exact AnimatedSheet frame (zero per-frame allocations). */

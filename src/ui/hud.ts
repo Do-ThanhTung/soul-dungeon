@@ -1,3 +1,4 @@
+import type { AssetManager } from '../core/assets';
 import type { AudioManager } from '../core/audio';
 import type { SaveManager } from '../core/save';
 import type { BuffConfig } from '../core/types';
@@ -44,6 +45,7 @@ export interface HudState {
 
 export class Hud {
   private root: HTMLElement;
+  private assets: AssetManager;
   private audio: AudioManager;
   private save: SaveManager;
 
@@ -103,6 +105,7 @@ export class Hud {
 
   constructor(
     root: HTMLElement,
+    assets: AssetManager,
     audio: AudioManager,
     save: SaveManager,
     onResume: () => void,
@@ -113,6 +116,7 @@ export class Hud {
     onMergeWeapons: () => void
   ) {
     this.root = root;
+    this.assets = assets;
     this.audio = audio;
     this.save = save;
     this.onResume = onResume;
@@ -339,9 +343,16 @@ export class Hud {
       if (w) {
         const rarityColor = getRarityColor(w.rarity);
         slot.innerHTML = `
-          <div class="hud-weapon-name" style="color:${rarityColor}">[${i === 0 ? 'I' : 'II'}] ${w.name}</div>
-          <div class="hud-weapon-meta">${getRarityLabelVi(w.rarity)} | DMG ${w.damage + player.damageBonus} | NL ${w.energyCost}</div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <canvas class="hud-wpn-slot-cv" width="26" height="26" style="background:#120f1c;border:1px solid #3c3552;image-rendering:pixelated;flex-shrink:0"></canvas>
+            <div>
+              <div class="hud-weapon-name" style="color:${rarityColor}">[${i === 0 ? 'I' : 'II'}] ${w.name}</div>
+              <div class="hud-weapon-meta">${getRarityLabelVi(w.rarity)} | DMG ${w.damage + player.damageBonus} | NL ${w.energyCost}</div>
+            </div>
+          </div>
         `;
+        const cv = slot.querySelector<HTMLCanvasElement>('.hud-wpn-slot-cv');
+        if (cv) this.assets.drawWeaponOnCanvas(cv, w);
         slot.addEventListener('click', () => this.onSelectWeapon(i));
       } else {
         slot.innerHTML = `
@@ -427,10 +438,15 @@ export class Hud {
       btn.className = 'buff-card-btn';
       btn.style.borderColor = col;
       btn.innerHTML = `
-        <div class="buff-card-title" style="color:${col}">[${idx + 1}] ${w.name}</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <canvas class="hud-chest-wpn-cv" width="38" height="38" style="background:#120f1c;border:1px solid #3c3552;image-rendering:pixelated;flex-shrink:0"></canvas>
+          <div class="buff-card-title" style="color:${col}">[${idx + 1}] ${w.name}</div>
+        </div>
         <div class="buff-card-desc" style="color:${col};font-weight:bold">${getRarityLabelVi(w.rarity)} · ${w.weaponClass.toUpperCase()}</div>
         <div class="buff-card-desc">DMG ${w.damage} · NL ${w.energy} · ${w.description}</div>
       `;
+      const cv = btn.querySelector<HTMLCanvasElement>('.hud-chest-wpn-cv');
+      if (cv) this.assets.drawWeaponOnCanvas(cv, w);
       btn.addEventListener('click', () => this.onPickWeapon(w));
       this.chestChoicesGrid.appendChild(btn);
     });
@@ -465,7 +481,7 @@ export class Hud {
 
     const parts: string[] = [];
     if (p.mech) parts.push(`🤖 ${p.mech.name} ${p.mechHp}/${p.mechMaxHp}`);
-    if (p.mount) parts.push(`🐎 ${p.mount.name}`);
+    if (p.mount) parts.push(`🐎 ${p.mount.name} ${p.mountHp}/${p.mountMaxHp}`);
     if (state.pet) {
       parts.push(`🐾 ${state.pet.config.name} ${state.pet.isAlive ? `${state.pet.hp}/${state.pet.maxHp}` : 'KO'}`);
     }

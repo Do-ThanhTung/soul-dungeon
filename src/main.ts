@@ -11,6 +11,7 @@ import { DungeonScene } from './scenes/dungeon';
 import { GameOverScene, type RunSummary } from './scenes/gameover';
 import { HubScene, type RunConfig } from './scenes/hub';
 import { MenuScene } from './scenes/menu';
+import { ModeSelectScene } from './scenes/modeSelect';
 import { SelectScene } from './scenes/select';
 import { Hud } from './ui/hud';
 import { MobileControls } from './ui/mobileControls';
@@ -53,6 +54,7 @@ let dungeonScene: DungeonScene;
 let menuScene: MenuScene;
 let selectScene: SelectScene;
 let hubScene: HubScene;
+let modeSelectScene: ModeSelectScene;
 let gameOverScene: GameOverScene;
 let fadeTimer: number | null = null;
 
@@ -83,6 +85,7 @@ function switchScene(next: Scene, withFade = true): void {
 
 const hud = new Hud(
   hudRoot,
+  assets,
   audio,
   save,
   () => dungeonScene.resume(),
@@ -99,7 +102,17 @@ const loop = new GameLoop(
   () => activeScene.render(ctx, viewWidth, viewHeight)
 );
 
-menuScene = new MenuScene(screenRoot, save, audio, () => switchScene(selectScene));
+menuScene = new MenuScene(
+  screenRoot,
+  assets,
+  save,
+  audio,
+  () => switchScene(selectScene),
+  () => {
+    modeSelectScene.setHubLoadoutBonus(undefined, 0);
+    switchScene(modeSelectScene);
+  }
+);
 
 selectScene = new SelectScene(
   screenRoot,
@@ -113,6 +126,19 @@ selectScene = new SelectScene(
   () => switchScene(menuScene)
 );
 
+modeSelectScene = new ModeSelectScene(
+  screenRoot,
+  assets,
+  save,
+  audio,
+  (runConfig: RunConfig) => {
+    dungeonScene.setRunConfig(runConfig);
+    switchScene(dungeonScene);
+  },
+  () => switchScene(hubScene),
+  () => switchScene(menuScene)
+);
+
 hubScene = new HubScene(
   screenRoot,
   assets,
@@ -120,9 +146,9 @@ hubScene = new HubScene(
   camera,
   input,
   save,
-  (runConfig: RunConfig) => {
-    dungeonScene.setRunConfig(runConfig);
-    switchScene(dungeonScene);
+  (bonusWeapon, bonusPotions) => {
+    modeSelectScene.setHubLoadoutBonus(bonusWeapon, bonusPotions ?? 0);
+    switchScene(modeSelectScene);
   },
   () => switchScene(selectScene),
   () => switchScene(menuScene),
@@ -135,9 +161,11 @@ gameOverScene = new GameOverScene(
   audio,
   (summary: RunSummary) => {
     const baseCfg = summary.lastRunConfig;
+    const hid = baseCfg?.heroId ?? summary.heroId;
     dungeonScene.setRunConfig({
-      heroId: baseCfg?.heroId ?? summary.heroId,
-      skinId: baseCfg?.skinId ?? save.getSelectedSkinId(summary.heroId),
+      heroId: hid,
+      skinId: baseCfg?.skinId ?? save.getSelectedSkinId(hid),
+      skillIndex: baseCfg?.skillIndex ?? save.getSelectedSkillIndex(hid),
       petId: baseCfg?.petId ?? save.data.selectedPetId,
       petSkinId: baseCfg?.petSkinId ?? save.getSelectedPetSkinId(save.data.selectedPetId),
       mechId: save.data.selectedMechId,

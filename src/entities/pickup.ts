@@ -155,10 +155,7 @@ export function renderPickups(
       ctx.arc(rx, ry, 9, 0, Math.PI * 2);
       ctx.stroke();
 
-      const sprite = assets.get(p.weapon.spriteKey);
-      if (sprite) {
-        ctx.drawImage(sprite, rx - 8, ry - 8, 16, 16);
-      }
+      assets.drawWeaponInWorld(ctx, p.weapon, rx, ry, 17);
 
       if (distSq(playerX, playerY, p.x, p.y) < 30 * 30) {
         ctx.font = 'bold 5px monospace';

@@ -1,0 +1,667 @@
+{
+ "meta": {
+  "pet_names": 58
+ },
+ "pet_names": [
+  {
+   "key": "Pet_name_0",
+   "name": {
+    "en": "Chilly",
+    "zh": "阿凉",
+    "vi": "Liang"
+   }
+  },
+  {
+   "key": "Pet_name_1",
+   "name": {
+    "en": "Buddy",
+    "zh": "旺财",
+    "vi": "Vượng Tài"
+   }
+  },
+  {
+   "key": "Pet_name_2",
+   "name": {
+    "en": "Hamm",
+    "zh": "火腿",
+    "vi": "Ham"
+   }
+  },
+  {
+   "key": "Pet_name_3",
+   "name": {
+    "en": "Blue",
+    "zh": "蓝色史莱姆",
+    "vi": "Slime Lam"
+   }
+  },
+  {
+   "key": "Pet_name_4",
+   "name": {
+    "en": "Robo",
+    "zh": "萝卜卜",
+    "vi": "Lobobo"
+   }
+  },
+  {
+   "key": "Pet_name_5",
+   "name": {
+    "en": "Panda",
+    "zh": "熊猫",
+    "vi": "Gấu Trúc"
+   }
+  },
+  {
+   "key": "Pet_name_6",
+   "name": {
+    "en": "BonBon",
+    "zh": "蹦蹦",
+    "vi": "Benben"
+   }
+  },
+  {
+   "key": "Pet_name_7",
+   "name": {
+    "en": "Can'bellied Pig",
+    "zh": "罐头猪",
+    "vi": "Heo Lulu"
+   }
+  },
+  {
+   "key": "Pet_name_8",
+   "name": {
+    "en": "Tap",
+    "zh": "嗒普",
+    "vi": "Tap"
+   }
+  },
+  {
+   "key": "Pet_name_9",
+   "name": {
+    "en": "Douwa",
+    "zh": "豆娃",
+    "vi": "Douwa"
+   }
+  },
+  {
+   "key": "Pet_name_10",
+   "name": {
+    "en": "Pigeon",
+    "zh": "鸽子",
+    "vi": "Bồ Câu"
+   }
+  },
+  {
+   "key": "Pet_name_11",
+   "name": {
+    "en": "Flutter",
+    "zh": "扑扑",
+    "vi": "Bổ Nhào"
+   }
+  },
+  {
+   "key": "Pet_name_12",
+   "name": {
+    "en": "Baby Seal",
+    "zh": "海豹宝宝",
+    "vi": "Hải Cẩu Con"
+   }
+  },
+  {
+   "key": "Pet_name_13",
+   "name": {
+    "en": "Inherited Bug",
+    "zh": "祖传漏洞",
+    "vi": "Lỗ Thủng Tổ Truyền"
+   }
+  },
+  {
+   "key": "Pet_name_14",
+   "name": {
+    "en": "Wayne",
+    "zh": "来福",
+    "vi": "Lai Phúc"
+   }
+  },
+  {
+   "key": "Pet_name_15",
+   "name": {
+    "en": "Pinko Hippo",
+    "zh": "粉红小河马",
+    "vi": "Hà Mã Hồng"
+   }
+  },
+  {
+   "key": "Pet_name_16",
+   "name": {
+    "en": "Mini Tengu",
+    "zh": "小天狗",
+    "vi": "Thiên Cẩu Nhỏ"
+   }
+  },
+  {
+   "key": "Pet_name_18",
+   "name": {
+    "en": "Peanut",
+    "zh": "阿巴",
+    "vi": "Aba"
+   }
+  },
+  {
+   "key": "Pet_name_19",
+   "name": {
+    "en": "Max",
+    "zh": "黑麦",
+    "vi": "Rye"
+   }
+  },
+  {
+   "key": "Pet_name_20",
+   "name": {
+    "en": "Smokey",
+    "zh": "冷喵",
+    "vi": "Meow"
+   }
+  },
+  {
+   "key": "Pet_name_21",
+   "name": {
+    "en": "Snow",
+    "zh": "雪诺",
+    "vi": "Snow"
+   }
+  },
+  {
+   "key": "Pet_name_22",
+   "name": {
+    "en": "Papa",
+    "zh": "趴趴",
+    "vi": "Papa"
+   }
+  },
+  {
+   "key": "Pet_name_23",
+   "name": {
+    "en": "Cowboi",
+    "zh": "牛仔",
+    "vi": "Cowboy"
+   }
+  },
+  {
+   "key": "Pet_name_24",
+   "name": {
+    "en": "Officer Chilly",
+    "zh": "阿凉长官",
+    "vi": "Trưởng Quan Liang"
+   }
+  },
+  {
+   "key": "Pet_name_25",
+   "name": {
+    "en": "Blani",
+    "zh": "布拉尼",
+    "vi": "Blarney"
+   }
+  },
+  {
+   "key": "Pet_name_26",
+   "name": {
+    "en": "Speedy",
+    "zh": "小兲",
+    "vi": "Rùa Con"
+   }
+  },
+  {
+   "key": "Pet_name_27",
+   "name": {
+    "en": "Serenade",
+    "zh": "夜歌",
+    "vi": "Bài Ca Ban Đêm"
+   }
+  },
+  {
+   "key": "Pet_name_28",
+   "name": {
+    "en": "Taro",
+    "zh": "太郎",
+    "vi": "Tailang"
+   }
+  },
+  {
+   "key": "Pet_name_29",
+   "name": {
+    "en": "Pudding",
+    "zh": "布丁",
+    "vi": "Pudding"
+   }
+  },
+  {
+   "key": "Pet_name_30",
+   "name": {
+    "en": "Purpur",
+    "zh": "泡泡",
+    "vi": "Bong Bóng"
+   }
+  },
+  {
+   "key": "Pet_name_31",
+   "name": {
+    "en": "Pochi",
+    "zh": "波奇",
+    "vi": "Poch"
+   }
+  },
+  {
+   "key": "Pet_name_32",
+   "name": {
+    "en": "Chestnut",
+    "zh": "栗子",
+    "vi": "Hạt Dẻ"
+   }
+  },
+  {
+   "key": "Pet_name_33",
+   "name": {
+    "en": "Yanyan",
+    "zh": "炎焱",
+    "vi": "Lửa Đỏ"
+   }
+  },
+  {
+   "key": "Pet_name_34",
+   "name": {
+    "en": "Pepper",
+    "zh": "胡椒",
+    "vi": "Tiêu Đen"
+   }
+  },
+  {
+   "key": "Pet_name_35",
+   "name": {
+    "en": "Rosemary Cat",
+    "zh": "迷迭猫",
+    "vi": "Mèo Thất Lạc"
+   }
+  },
+  {
+   "key": "Pet_name_36",
+   "name": {
+    "en": "10% Off",
+    "zh": "九折",
+    "vi": "Giảm 10%"
+   }
+  },
+  {
+   "key": "Pet_name_37",
+   "name": {
+    "en": "Quacky",
+    "zh": "冲鸭",
+    "vi": "Xông Lên"
+   }
+  },
+  {
+   "key": "Pet_name_38",
+   "name": {
+    "en": "Sacasaca",
+    "zh": "萨卡萨卡",
+    "vi": "Sacasaca"
+   }
+  },
+  {
+   "key": "Pet_name_39",
+   "name": {
+    "en": "Zhaocai",
+    "zh": "招财",
+    "vi": "Chiêu Tài"
+   }
+  },
+  {
+   "key": "Pet_name_40",
+   "name": {
+    "en": "Hammery",
+    "zh": "小锤锤",
+    "vi": "Búa Nhỏ"
+   }
+  },
+  {
+   "key": "Pet_name_41",
+   "name": {
+    "en": "Zongzi Junior",
+    "zh": "粽小子",
+    "vi": "Bánh Ú Con"
+   }
+  },
+  {
+   "key": "Pet_name_42",
+   "name": {
+    "en": "Director Pepper",
+    "zh": "胡椒导演",
+    "vi": "Đạo Diễn Tiêu Đen"
+   }
+  },
+  {
+   "key": "Pet_name_43",
+   "name": {
+    "en": "Glitchy Roachy",
+    "zh": "进击的漏洞",
+    "vi": "Lỗ Hổng Tấn Công"
+   }
+  },
+  {
+   "key": "Pet_name_44",
+   "name": {
+    "en": "",
+    "zh": "财满满",
+    "vi": ""
+   }
+  },
+  {
+   "key": "Pet_name_45",
+   "name": {
+    "en": "Meower",
+    "zh": "火力喵",
+    "vi": "Mèo Hỏa Lực"
+   }
+  },
+  {
+   "key": "Pet_name_46",
+   "name": {
+    "en": "Slimy",
+    "zh": "小史莱姆",
+    "vi": "Slime Nhỏ"
+   }
+  },
+  {
+   "key": "Pet_name_47",
+   "name": {
+    "en": "Zongzi Bro",
+    "zh": "粽大哥",
+    "vi": "Đại Ca Bánh Chưng"
+   }
+  },
+  {
+   "key": "Pet_name_48",
+   "name": {
+    "en": "Mahhmot",
+    "zh": "土嚎",
+    "vi": "Mahhmot"
+   }
+  },
+  {
+   "key": "Pet_name_49",
+   "name": {
+    "en": "Kapikapi",
+    "zh": "小豚豚",
+    "vi": "Chú Heo Con"
+   }
+  },
+  {
+   "key": "Pet_name_50",
+   "name": {
+    "en": "Milktea Monitor Tower",
+    "zh": "珍珠防御塔",
+    "vi": "Tháp Phòng Ngọc Trai"
+   }
+  },
+  {
+   "key": "Pet_name_51",
+   "name": {
+    "en": "Lil Drillmaster",
+    "zh": "小小教官",
+    "vi": "Giáo Quan Nhỏ"
+   }
+  },
+  {
+   "key": "Pet_name_52",
+   "name": {
+    "en": "Toastie",
+    "zh": "火力雪人王",
+    "vi": "Vua Người Tuyết Hỏa Lực"
+   }
+  },
+  {
+   "key": "Pet_name_53",
+   "name": {
+    "en": "Chilly Cube",
+    "zh": "凉块",
+    "vi": "Khối Lạnh"
+   }
+  },
+  {
+   "key": "Pet_name_54",
+   "name": {
+    "en": "Lai Cai",
+    "zh": "来财",
+    "vi": "Lai Tài"
+   }
+  },
+  {
+   "key": "Pet_name_55",
+   "name": {
+    "en": "Mecha Chilly",
+    "zh": "机甲阿凉",
+    "vi": "Cơ Giáp Chilly"
+   }
+  },
+  {
+   "key": "Pet_name_56",
+   "name": {
+    "en": "Mad Monki",
+    "zh": "小疯猴",
+    "vi": "Khỉ Điên Nhỏ"
+   }
+  },
+  {
+   "key": "Pet_name_57",
+   "name": {
+    "en": "Fish Chip King",
+    "zh": "鱼干之王",
+    "vi": "Vua Cá Khô"
+   }
+  },
+  {
+   "key": "Pet_name_58",
+   "name": {
+    "en": "Beefy Reindeer",
+    "zh": "肌肉驯鹿",
+    "vi": "Tuần Lộc Cơ Bắp"
+   }
+  }
+ ],
+ "pet_files": [
+  "ex_skeleton_01.json",
+  "ex_skeleton_02.json",
+  "necromancy.json",
+  "necromancy.png",
+  "necromancy__boss03.png",
+  "necromancy__enemy08.png",
+  "necromancy__enemy15.png",
+  "necromancy__enemy47.png",
+  "necromancy__npc_necromancy_giant_weapon.png",
+  "necromancy_s1.json",
+  "necromancy_s1.png",
+  "necromancy_s1__boss03_s1.png",
+  "necromancy_s1__enemy08_s1.png",
+  "necromancy_s1__enemy15_s1.png",
+  "necromancy_s1__enemy47_s1.png",
+  "necromancy_s1__necromancy_archer_arrow_sprite_s1.png",
+  "necromancy_s1__necromancy_archer_bow_s1.png",
+  "necromancy_s1__necromancy_elite_sparkle_s1.png",
+  "necromancy_s1__necromancy_formation_s1.png",
+  "necromancy_s1__necromancy_giant_shield_s1.png",
+  "necromancy_s1__necromancy_giant_sword_s1.png",
+  "necromancy_s1__necromancy_giant_warp_s1.png",
+  "necromancy_s1__necromancy_giant_wave_sprite_s1.png",
+  "necromancy_s1__necromancy_king_blade_s1.png",
+  "necromancy_s1__necromancy_king_slash_sprite_s1.png",
+  "necromancy_s1__necromancy_king_weapon_s1.png",
+  "necromancy_s1__necromancy_melee_dagger_s1.png",
+  "necromancy_s1__necromancy_melee_shield_s1.png",
+  "necromancy_s1__necromancy_melee_slash_sprite_s1.png",
+  "necromancy_s1__necromancy_shaman_magic_sprite_s1.png",
+  "necromancy_s1__necromancy_shaman_staff_s1.png",
+  "necromancy_s1__necromancy_shield_charge_sprite_s1.png",
+  "necromancy_s1__npc_necromancy_giant_weapon_s1.png",
+  "necromancy_s1__staff_giant_enemy47.png",
+  "necromancy_s1__staff_skeleton_body_s1.png",
+  "necromancy_s1__t_trail04.png",
+  "plasmonicdrone.json",
+  "plasmonicdrone_s1.json",
+  "relic_scarab_fire.json",
+  "relic_scarab_fire.png",
+  "relic_scarab_ice.json",
+  "relic_scarab_ice.png",
+  "relic_scarab_poison.json",
+  "relic_scarab_poison.png",
+  "skeleton_01.json",
+  "skeleton_01_s1.json",
+  "skeleton_02.json",
+  "skeleton_02_s1.json",
+  "skeleton_03.json",
+  "skeleton_03.png",
+  "skeleton_04.json",
+  "skeleton_04.png",
+  "skeleton_04_s1.json",
+  "skeleton_05.json",
+  "skeleton_05.png",
+  "skeleton_05_s1.json",
+  "snowfoxgolden.json",
+  "snowfoxgolden.png",
+  "snowfoxgolden_s1.json",
+  "snowfoxgolden_s1.png",
+  "snowman.json",
+  "snowman.png",
+  "snowman_s1.json",
+  "snowman_s1.png",
+  "snowman_s1__npc_snowman_s1_effect.png",
+  "vcmech.json",
+  "vcmech.png",
+  "vcmech_s1.json",
+  "vcmech_s1.png",
+  "vcmech_s1__vcmech_body.png",
+  "vcmech_s1__vcmech_bullet1.png",
+  "vcmech_s1__vcmech_fire.png",
+  "vcmech_s1__vcmech_gunfire.png",
+  "vcmech_s1__vcmech_weapon.png",
+  "vcmech_s1__vcmech_weapon2.png",
+  "vine.json",
+  "vine.png",
+  "vine__shadow5.png",
+  "vine_s10.json",
+  "vine_s10.png",
+  "vine_s10__druid_10_skill_1_effect_0.png",
+  "vine_s10__druid_10_skill_1_effect_2.png",
+  "vine_s10__shadow5.png",
+  "vine_s11.json",
+  "vine_s11.png",
+  "vine_s11__druid_11_skill_1_effect_0.png",
+  "vine_s11__druid_11_skill_1_effect_2.png",
+  "vine_s11__shadow5.png",
+  "vine_s12.json",
+  "vine_s12.png",
+  "vine_s12__druid_12_skill_1_effect_1.png",
+  "vine_s12__druid_12_skill_1_effect_2.png",
+  "vine_s12__druid_12_skill_1_effect_3.png",
+  "vine_s12__shadow5.png",
+  "vine_s13.json",
+  "vine_s13.png",
+  "vine_s13__shadow5.png",
+  "vine_s14.json",
+  "vine_s14.png",
+  "vine_s14__shadow5.png",
+  "vine_s14__vine.png",
+  "vine_s14__vine_bullet_s14.png",
+  "vine_s14__vine_show_s14.png",
+  "vine_s15.json",
+  "vine_s15.png",
+  "vine_s15__shadow5.png",
+  "vine_s16.json",
+  "vine_s16.png",
+  "vine_s16__shadow5.png",
+  "vine_s16__vine.png",
+  "vine_s17.json",
+  "vine_s17.png",
+  "vine_s17__shadow5.png",
+  "vine_s17__vine_!.png",
+  "vine_s17__vine_bullet_s17.png",
+  "vine_s18.json",
+  "vine_s18.png",
+  "vine_s18__shadow5.png",
+  "vine_s19.json",
+  "vine_s19.png",
+  "vine_s19__shadow5.png",
+  "vine_s19__vine1.png",
+  "vine_s19__vine1_0.png",
+  "vine_s19__vine1_2.png",
+  "vine_s19__vine1_3.png",
+  "vine_s19__vine2.png",
+  "vine_s19__vine3.png",
+  "vine_s19__vine3_1.png",
+  "vine_s19__vine3_2.png",
+  "vine_s19__vine4.png",
+  "vine_s19__vine4_1.png",
+  "vine_s19__vine4_2.png",
+  "vine_s19__vine_bullet_s18.png",
+  "vine_s19__vine_bullet_s18_1.png",
+  "vine_s19__vine_bullet_s18_2.png",
+  "vine_s2.json",
+  "vine_s2.png",
+  "vine_s20.json",
+  "vine_s20.png",
+  "vine_s20__druid_vine_s20_update.png",
+  "vine_s20__vine_bullet_s20.png",
+  "vine_s22.json",
+  "vine_s22.png",
+  "vine_s22__shadow5.png",
+  "vine_s22__vine_s22.png",
+  "vine_s24.json",
+  "vine_s24.png",
+  "vine_s24__shadow5.png",
+  "vine_s24__vine_s24.png",
+  "vine_s24__vine_s24_bullet.png",
+  "vine_s26.json",
+  "vine_s26.png",
+  "vine_s26__shadow5.png",
+  "vine_s26__vine_s26_bullet.png",
+  "vine_s27.json",
+  "vine_s27.png",
+  "vine_s27__shadow5.png",
+  "vine_s27__vine_s27.png",
+  "vine_s29.json",
+  "vine_s29.png",
+  "vine_s29__shadow5.png",
+  "vine_s29__vine.png",
+  "vine_s2__druid_2_skill_1_effect_1.png",
+  "vine_s2__druid_2_skill_1_effect_2.png",
+  "vine_s2__druid_bullet_0.png",
+  "vine_s2__druid_bullet_1.png",
+  "vine_s2__druid_bullet_2.png",
+  "vine_s2__druid_bullet_3.png",
+  "vine_s2__druid_bullet_4.png",
+  "vine_s2__druid_s2_skill_1_bullet.png",
+  "vine_s2__shadow5.png",
+  "vine_s4.json",
+  "vine_s4.png",
+  "vine_s4__shadow5.png",
+  "vine_s5.json",
+  "vine_s5.png",
+  "vine_s5__shadow5.png",
+  "vine_s5__vine_2.png",
+  "vine_s6.json",
+  "vine_s6.png",
+  "vine_s6__vine.png",
+  "vine_s7.json",
+  "vine_s7.png",
+  "vine_s7__Default-ParticleSystem.png",
+  "vine_s8.json",
+  "vine_s8.png",
+  "vine_s8__shadow5.png",
+  "vine_s9.json",
+  "vine_s9.png",
+  "vine_s9__shadow5.png"
+ ],
+ "pet_skin_files": [
+  "wolf_1",
+  "wolf_2"
+ ]
+}

@@ -1,0 +1,1 @@
+{"group": "weapon_skin", "stem": "skin_1", "textures": [{"file": "skin_1.png", "size": [24, 13], "texture": "weapon_146_s_1"}], "frames": {"weapon_146_s_1": {"tex": "skin_1.png", "x": 0, "y": 0, "w": 24, "h": 13, "cx": 12.0, "cy": 6.5, "x0": 0.0, "y0": 0.0, "wx": 24.0, "wy": 13.0}}, "clips": [{"name": "weapon_146_skin_1_sprite", "len": 0, "rate": 30}]}

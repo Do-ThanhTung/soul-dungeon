@@ -1,9 +1,10 @@
 import { ACHIEVEMENTS, type AchievementConfig } from '../data/achievements';
-import { CHARACTERS } from '../data/characters';
+import { CHARACTERS, normalizeHeroId } from '../data/characters';
 import { GARDEN_PLANTS, MECHS, MOUNTS, type GardenPlantConfig } from '../data/enemies';
 import { getTodayDateKey } from '../data/modes';
-import { PETS } from '../data/pets';
+import { PETS, normalizePetId } from '../data/pets';
 import upgradesRaw from '../data/upgrades.json';
+import { getLang, setLang, type GameLang } from './i18n';
 
 export type { AchievementConfig };
 
@@ -57,16 +58,18 @@ export interface CodexData {
 export const UPGRADES: UpgradeConfig[] = upgradesRaw as UpgradeConfig[];
 export { ACHIEVEMENTS };
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export interface SaveData {
   version: number;
+  lang: GameLang;
   gems: number;
   upgradeLevels: Record<string, number>;
   unlockedHeroes: string[];
   unlockedSkins: Record<string, string[]>;
   selectedHeroId: string;
   selectedSkins: Record<string, string>;
+  selectedSkills: Record<string, number>;
   seenHeroes: string[];
 
   unlockedPets: string[];
@@ -104,15 +107,18 @@ export interface SaveData {
   unlockedAchievements: string[];
 }
 
+const STORAGE_KEY_V3 = 'soul_dungeon_save_v3';
 const STORAGE_KEY_V2 = 'soul_dungeon_save_v2';
 const STORAGE_KEY_V1 = 'soul_dungeon_save_v1';
 
 function defaultSave(): SaveData {
   const defaultSkins: Record<string, string[]> = {};
   const defaultSelectedSkins: Record<string, string> = {};
+  const defaultSelectedSkills: Record<string, number> = {};
   for (const ch of CHARACTERS) {
-    defaultSkins[ch.id] = ['default'];
-    defaultSelectedSkins[ch.id] = 'default';
+    defaultSkins[ch.id] = ['skin_0'];
+    defaultSelectedSkins[ch.id] = 'skin_0';
+    defaultSelectedSkills[ch.id] = 0;
   }
   const defaultPetSkins: Record<string, string[]> = {};
   const defaultSelectedPetSkins: Record<string, string> = {};
@@ -123,7 +129,8 @@ function defaultSave(): SaveData {
 
   return {
     version: SAVE_VERSION,
-    gems: 1000,
+    lang: getLang(),
+    gems: 5000,
     upgradeLevels: {
       max_hp: 0,
       max_armor: 0,
@@ -131,15 +138,16 @@ function defaultSave(): SaveData {
       chest_luck: 0,
       start_coins: 0
     },
-    unlockedHeroes: ['knight'],
+    unlockedHeroes: ['c00'],
     unlockedSkins: defaultSkins,
-    selectedHeroId: 'knight',
+    selectedHeroId: 'c00',
     selectedSkins: defaultSelectedSkins,
-    seenHeroes: ['knight'],
+    selectedSkills: defaultSelectedSkills,
+    seenHeroes: ['c00'],
 
-    unlockedPets: ['cat'],
+    unlockedPets: ['pet_name_0'],
     unlockedPetSkins: defaultPetSkins,
-    selectedPetId: 'cat',
+    selectedPetId: 'pet_name_0',
     selectedPetSkins: defaultSelectedPetSkins,
 
     unlockedMechs: [],
@@ -158,8 +166,8 @@ function defaultSave(): SaveData {
     codex: {
       enemies: [],
       bosses: [],
-      weapons: ['old_pistol'],
-      pets: ['cat']
+      weapons: ['weapon_000'],
+      pets: ['pet_name_0']
     },
     modeRecords: {},
     dailyChallengeDate: '',
@@ -187,52 +195,82 @@ export class SaveManager {
 
   constructor() {
     this.data = this.load();
+    setLang(this.data.lang);
     this.refreshGardenGrowth();
   }
 
   private migrateAndNormalize(parsed: Partial<SaveData>): SaveData {
     const base = defaultSave();
+    const lang: GameLang = parsed.lang === 'en' || parsed.lang === 'vi' ? parsed.lang : base.lang;
+
     const validHeroIds = new Set(CHARACTERS.map((c) => c.id));
     const unlockedHeroes = Array.isArray(parsed.unlockedHeroes)
-      ? Array.from(new Set(['knight', ...parsed.unlockedHeroes.filter((id) => validHeroIds.has(id))]))
+      ? Array.from(
+          new Set([
+            'c00',
+            ...parsed.unlockedHeroes.map((id) => normalizeHeroId(id)).filter((id) => validHeroIds.has(id))
+          ])
+        )
       : base.unlockedHeroes;
 
-    const selectedHeroId =
-      typeof parsed.selectedHeroId === 'string' && unlockedHeroes.includes(parsed.selectedHeroId)
-        ? parsed.selectedHeroId
-        : 'knight';
+    const normSelectedHero =
+      typeof parsed.selectedHeroId === 'string' ? normalizeHeroId(parsed.selectedHeroId) : 'c00';
+    const selectedHeroId = unlockedHeroes.includes(normSelectedHero) ? normSelectedHero : 'c00';
 
     const unlockedSkins: Record<string, string[]> = { ...base.unlockedSkins };
     if (parsed.unlockedSkins && typeof parsed.unlockedSkins === 'object') {
-      for (const [hid, list] of Object.entries(parsed.unlockedSkins)) {
+      for (const [rawHid, list] of Object.entries(parsed.unlockedSkins)) {
+        const hid = normalizeHeroId(rawHid);
         if (Array.isArray(list)) {
-          unlockedSkins[hid] = Array.from(new Set(['default', ...list]));
+          unlockedSkins[hid] = Array.from(
+            new Set(['skin_0', ...list.map((s) => (s === 'default' ? 'skin_0' : s))])
+          );
         }
       }
     }
 
     const selectedSkins: Record<string, string> = { ...base.selectedSkins };
     if (parsed.selectedSkins && typeof parsed.selectedSkins === 'object') {
-      for (const [hid, sid] of Object.entries(parsed.selectedSkins)) {
-        if (typeof sid === 'string' && (unlockedSkins[hid]?.includes(sid) ?? false)) {
-          selectedSkins[hid] = sid;
+      for (const [rawHid, rawSid] of Object.entries(parsed.selectedSkins)) {
+        const hid = normalizeHeroId(rawHid);
+        if (typeof rawSid === 'string') {
+          const sid = rawSid === 'default' ? 'skin_0' : rawSid;
+          const hero = CHARACTERS.find((c) => c.id === hid);
+          if (hero && hero.skins.some((s) => s.id === sid)) {
+            selectedSkins[hid] = sid;
+          }
+        }
+      }
+    }
+
+    const selectedSkills: Record<string, number> = { ...base.selectedSkills };
+    if (parsed.selectedSkills && typeof parsed.selectedSkills === 'object') {
+      for (const [rawHid, skIdx] of Object.entries(parsed.selectedSkills)) {
+        const hid = normalizeHeroId(rawHid);
+        if (typeof skIdx === 'number' && skIdx >= 0) {
+          selectedSkills[hid] = skIdx;
         }
       }
     }
 
     const validPetIds = new Set(PETS.map((p) => p.id));
     const unlockedPets = Array.isArray(parsed.unlockedPets)
-      ? Array.from(new Set(['cat', ...parsed.unlockedPets.filter((id) => validPetIds.has(id))]))
+      ? Array.from(
+          new Set([
+            'pet_name_0',
+            ...parsed.unlockedPets.map((id) => normalizePetId(id)).filter((id) => validPetIds.has(id))
+          ])
+        )
       : base.unlockedPets;
 
-    const selectedPetId =
-      typeof parsed.selectedPetId === 'string' && unlockedPets.includes(parsed.selectedPetId)
-        ? parsed.selectedPetId
-        : 'cat';
+    const normSelectedPet =
+      typeof parsed.selectedPetId === 'string' ? normalizePetId(parsed.selectedPetId) : 'pet_name_0';
+    const selectedPetId = unlockedPets.includes(normSelectedPet) ? normSelectedPet : 'pet_name_0';
 
     const unlockedPetSkins: Record<string, string[]> = { ...base.unlockedPetSkins };
     if (parsed.unlockedPetSkins && typeof parsed.unlockedPetSkins === 'object') {
-      for (const [pid, list] of Object.entries(parsed.unlockedPetSkins)) {
+      for (const [rawPid, list] of Object.entries(parsed.unlockedPetSkins)) {
+        const pid = normalizePetId(rawPid);
         if (Array.isArray(list)) {
           unlockedPetSkins[pid] = Array.from(new Set(['default', ...list]));
         }
@@ -241,12 +279,22 @@ export class SaveManager {
 
     const selectedPetSkins: Record<string, string> = { ...base.selectedPetSkins };
     if (parsed.selectedPetSkins && typeof parsed.selectedPetSkins === 'object') {
-      for (const [pid, sid] of Object.entries(parsed.selectedPetSkins)) {
-        if (typeof sid === 'string' && (unlockedPetSkins[pid]?.includes(sid) ?? false)) {
+      for (const [rawPid, sid] of Object.entries(parsed.selectedPetSkins)) {
+        const pid = normalizePetId(rawPid);
+        if (typeof sid === 'string') {
           selectedPetSkins[pid] = sid;
         }
       }
     }
+
+    const validMountIds = new Set(MOUNTS.map((m) => m.id));
+    const unlockedMounts = Array.isArray(parsed.unlockedMounts)
+      ? Array.from(new Set(parsed.unlockedMounts.filter((id) => validMountIds.has(id))))
+      : [];
+    const selectedMountId =
+      typeof parsed.selectedMountId === 'string' && unlockedMounts.includes(parsed.selectedMountId)
+        ? parsed.selectedMountId
+        : null;
 
     const gardenPlots: GardenPlotState[] =
       Array.isArray(parsed.gardenPlots) && parsed.gardenPlots.length === 3
@@ -261,31 +309,33 @@ export class SaveManager {
       enemies: Array.isArray(parsed.codex?.enemies) ? Array.from(new Set(parsed.codex!.enemies)) : [],
       bosses: Array.isArray(parsed.codex?.bosses) ? Array.from(new Set(parsed.codex!.bosses)) : [],
       weapons: Array.isArray(parsed.codex?.weapons)
-        ? Array.from(new Set(['old_pistol', ...parsed.codex!.weapons]))
+        ? Array.from(new Set(['weapon_000', ...parsed.codex!.weapons]))
         : base.codex.weapons,
       pets: Array.isArray(parsed.codex?.pets)
-        ? Array.from(new Set(['cat', ...parsed.codex!.pets]))
+        ? Array.from(new Set(['pet_name_0', ...parsed.codex!.pets.map((p) => normalizePetId(p))]))
         : base.codex.pets
     };
 
-    const isMigratingFromV1 = !parsed.version || parsed.version < SAVE_VERSION;
+    const isMigrating = !parsed.version || parsed.version < SAVE_VERSION;
     const migratedGems =
       typeof parsed.gems === 'number'
-        ? isMigratingFromV1 && parsed.gems < 1000
-          ? parsed.gems + 1000
+        ? isMigrating && parsed.gems < 5000
+          ? parsed.gems + 4000
           : parsed.gems
         : base.gems;
 
     return {
       version: SAVE_VERSION,
+      lang,
       gems: migratedGems,
       upgradeLevels: { ...base.upgradeLevels, ...(parsed.upgradeLevels ?? {}) },
       unlockedHeroes,
       unlockedSkins,
       selectedHeroId,
       selectedSkins,
+      selectedSkills,
       seenHeroes: Array.isArray(parsed.seenHeroes)
-        ? Array.from(new Set(['knight', ...parsed.seenHeroes]))
+        ? Array.from(new Set(['c00', ...parsed.seenHeroes.map((id) => normalizeHeroId(id))]))
         : [...unlockedHeroes],
 
       unlockedPets,
@@ -295,8 +345,8 @@ export class SaveManager {
 
       unlockedMechs: Array.isArray(parsed.unlockedMechs) ? Array.from(new Set(parsed.unlockedMechs)) : [],
       selectedMechId: typeof parsed.selectedMechId === 'string' ? parsed.selectedMechId : null,
-      unlockedMounts: Array.isArray(parsed.unlockedMounts) ? Array.from(new Set(parsed.unlockedMounts)) : [],
-      selectedMountId: typeof parsed.selectedMountId === 'string' ? parsed.selectedMountId : null,
+      unlockedMounts,
+      selectedMountId,
 
       gardenPlots,
       pendingGardenBuffs: Array.isArray(parsed.pendingGardenBuffs) ? parsed.pendingGardenBuffs : [],
@@ -332,15 +382,20 @@ export class SaveManager {
 
   private load(): SaveData {
     try {
+      const rawV3 = window.localStorage.getItem(STORAGE_KEY_V3);
+      if (rawV3) {
+        return this.migrateAndNormalize(JSON.parse(rawV3) as Partial<SaveData>);
+      }
       const rawV2 = window.localStorage.getItem(STORAGE_KEY_V2);
       if (rawV2) {
-        return this.migrateAndNormalize(JSON.parse(rawV2) as Partial<SaveData>);
+        const migrated = this.migrateAndNormalize(JSON.parse(rawV2) as Partial<SaveData>);
+        window.localStorage.setItem(STORAGE_KEY_V3, JSON.stringify(migrated));
+        return migrated;
       }
-      // Automatic version migration from v1 save without losing player progress!
       const rawV1 = window.localStorage.getItem(STORAGE_KEY_V1);
       if (rawV1) {
         const migrated = this.migrateAndNormalize(JSON.parse(rawV1) as Partial<SaveData>);
-        window.localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(migrated));
+        window.localStorage.setItem(STORAGE_KEY_V3, JSON.stringify(migrated));
         return migrated;
       }
       return defaultSave();
@@ -352,15 +407,22 @@ export class SaveManager {
   public save(): void {
     try {
       this.data.version = SAVE_VERSION;
-      window.localStorage.setItem(STORAGE_KEY_V2, JSON.stringify(this.data));
+      window.localStorage.setItem(STORAGE_KEY_V3, JSON.stringify(this.data));
     } catch {
       // Ignore quota / sandbox restrictions
     }
   }
 
+  public setLanguage(lang: GameLang): void {
+    this.data.lang = lang;
+    setLang(lang);
+    this.save();
+  }
+
   public resetSave(): void {
     this.data = defaultSave();
     try {
+      window.localStorage.removeItem(STORAGE_KEY_V3);
       window.localStorage.removeItem(STORAGE_KEY_V2);
       window.localStorage.removeItem(STORAGE_KEY_V1);
     } catch {
@@ -370,10 +432,11 @@ export class SaveManager {
   }
 
   public resetToDefaults(): void {
-    this.data.selectedHeroId = 'knight';
-    this.data.selectedSkins.knight = 'default';
-    this.data.selectedPetId = 'cat';
-    this.data.selectedPetSkins.cat = 'default';
+    this.data.selectedHeroId = 'c00';
+    this.data.selectedSkins.c00 = 'skin_0';
+    this.data.selectedSkills.c00 = 0;
+    this.data.selectedPetId = 'pet_name_0';
+    this.data.selectedPetSkins.pet_name_0 = 'default';
     this.data.selectedMechId = null;
     this.data.selectedMountId = null;
     this.data.audioVolume = 0.7;
@@ -387,112 +450,157 @@ export class SaveManager {
     this.save();
   }
 
-  // === HEROES & SKINS ===
+  // === HEROES, SKINS & SKILLS ===
   public isHeroUnlocked(heroId: string, unlockCost: number): boolean {
-    return unlockCost <= 0 || this.data.unlockedHeroes.includes(heroId);
+    const hid = normalizeHeroId(heroId);
+    return unlockCost <= 0 || this.data.unlockedHeroes.includes(hid);
   }
 
   public isHeroNew(heroId: string): boolean {
-    return this.data.unlockedHeroes.includes(heroId) && !this.data.seenHeroes.includes(heroId);
+    const hid = normalizeHeroId(heroId);
+    return this.data.unlockedHeroes.includes(hid) && !this.data.seenHeroes.includes(hid);
   }
 
   public markHeroSeen(heroId: string): void {
-    if (!this.data.seenHeroes.includes(heroId)) {
-      this.data.seenHeroes.push(heroId);
+    const hid = normalizeHeroId(heroId);
+    if (!this.data.seenHeroes.includes(hid)) {
+      this.data.seenHeroes.push(hid);
       this.save();
     }
   }
 
   public unlockHero(heroId: string, unlockCost: number): boolean {
-    if (this.isHeroUnlocked(heroId, unlockCost)) return true;
+    const hid = normalizeHeroId(heroId);
+    if (this.isHeroUnlocked(hid, unlockCost)) return true;
     if (this.data.gems < unlockCost) return false;
     this.data.gems -= unlockCost;
-    this.data.unlockedHeroes.push(heroId);
-    this.data.selectedHeroId = heroId;
+    this.data.unlockedHeroes.push(hid);
+    this.data.selectedHeroId = hid;
     this.checkAchievements();
     this.save();
     return true;
   }
 
+  public unlockAllHeroes(): void {
+    this.data.unlockedHeroes = CHARACTERS.map((c) => c.id);
+    this.checkAchievements();
+    this.save();
+  }
+
   public selectHero(heroId: string): void {
-    this.data.selectedHeroId = heroId;
-    this.markHeroSeen(heroId);
+    const hid = normalizeHeroId(heroId);
+    this.data.selectedHeroId = hid;
+    this.markHeroSeen(hid);
     this.save();
   }
 
   public isSkinUnlocked(heroId: string, skinId: string, price: number): boolean {
-    return price <= 0 || (this.data.unlockedSkins[heroId]?.includes(skinId) ?? false);
+    const hid = normalizeHeroId(heroId);
+    const sid = skinId === 'default' ? 'skin_0' : skinId;
+    return price <= 0 || (this.data.unlockedSkins[hid]?.includes(sid) ?? false);
   }
 
   public getSelectedSkinId(heroId: string): string {
-    return this.data.selectedSkins[heroId] ?? 'default';
+    const hid = normalizeHeroId(heroId);
+    const sid = this.data.selectedSkins[hid] ?? 'skin_0';
+    return sid === 'default' ? 'skin_0' : sid;
   }
 
   public unlockSkin(heroId: string, skinId: string, price: number): boolean {
-    if (this.isSkinUnlocked(heroId, skinId, price)) return true;
+    const hid = normalizeHeroId(heroId);
+    const sid = skinId === 'default' ? 'skin_0' : skinId;
+    if (this.isSkinUnlocked(hid, sid, price)) return true;
     if (this.data.gems < price) return false;
     this.data.gems -= price;
-    if (!this.data.unlockedSkins[heroId]) {
-      this.data.unlockedSkins[heroId] = ['default'];
+    if (!this.data.unlockedSkins[hid]) {
+      this.data.unlockedSkins[hid] = ['skin_0'];
     }
-    this.data.unlockedSkins[heroId].push(skinId);
-    this.data.selectedSkins[heroId] = skinId;
+    if (!this.data.unlockedSkins[hid].includes(sid)) {
+      this.data.unlockedSkins[hid].push(sid);
+    }
+    this.data.selectedSkins[hid] = sid;
     this.save();
     return true;
   }
 
   public selectSkin(heroId: string, skinId: string): void {
-    this.data.selectedSkins[heroId] = skinId;
+    const hid = normalizeHeroId(heroId);
+    const sid = skinId === 'default' ? 'skin_0' : skinId;
+    if (!this.data.unlockedSkins[hid]) {
+      this.data.unlockedSkins[hid] = ['skin_0'];
+    }
+    if (!this.data.unlockedSkins[hid].includes(sid)) {
+      this.data.unlockedSkins[hid].push(sid);
+    }
+    this.data.selectedSkins[hid] = sid;
+    this.save();
+  }
+
+  public getSelectedSkillIndex(heroId: string): number {
+    const hid = normalizeHeroId(heroId);
+    return this.data.selectedSkills[hid] ?? 0;
+  }
+
+  public selectSkill(heroId: string, skillIndex: number): void {
+    const hid = normalizeHeroId(heroId);
+    this.data.selectedSkills[hid] = Math.max(0, skillIndex);
     this.save();
   }
 
   // === PETS & SKINS ===
   public isPetUnlocked(petId: string): boolean {
-    return this.data.unlockedPets.includes(petId);
+    const pid = normalizePetId(petId);
+    return pid === 'pet_name_0' || this.data.unlockedPets.includes(pid);
   }
 
   public unlockPet(petId: string, price: number): boolean {
-    if (this.isPetUnlocked(petId)) return true;
+    const pid = normalizePetId(petId);
+    if (this.isPetUnlocked(pid)) return true;
     if (this.data.gems < price) return false;
     this.data.gems -= price;
-    this.data.unlockedPets.push(petId);
-    this.data.selectedPetId = petId;
-    this.recordCodex('pets', petId);
+    this.data.unlockedPets.push(pid);
+    this.data.selectedPetId = pid;
+    this.recordCodex('pets', pid);
     this.checkAchievements();
     this.save();
     return true;
   }
 
   public selectPet(petId: string): void {
-    if (!this.isPetUnlocked(petId)) return;
-    this.data.selectedPetId = petId;
-    this.recordCodex('pets', petId);
+    const pid = normalizePetId(petId);
+    if (!this.isPetUnlocked(pid)) return;
+    this.data.selectedPetId = pid;
+    this.recordCodex('pets', pid);
     this.save();
   }
 
   public isPetSkinUnlocked(petId: string, skinId: string, price: number): boolean {
-    return price <= 0 || (this.data.unlockedPetSkins[petId]?.includes(skinId) ?? false);
+    const pid = normalizePetId(petId);
+    return price <= 0 || (this.data.unlockedPetSkins[pid]?.includes(skinId) ?? false);
   }
 
   public getSelectedPetSkinId(petId: string): string {
-    return this.data.selectedPetSkins[petId] ?? 'default';
+    const pid = normalizePetId(petId);
+    return this.data.selectedPetSkins[pid] ?? 'default';
   }
 
   public unlockPetSkin(petId: string, skinId: string, price: number): boolean {
-    if (this.isPetSkinUnlocked(petId, skinId, price)) return true;
+    const pid = normalizePetId(petId);
+    if (this.isPetSkinUnlocked(pid, skinId, price)) return true;
     if (this.data.gems < price) return false;
     this.data.gems -= price;
-    if (!this.data.unlockedPetSkins[petId]) {
-      this.data.unlockedPetSkins[petId] = ['default'];
+    if (!this.data.unlockedPetSkins[pid]) {
+      this.data.unlockedPetSkins[pid] = ['default'];
     }
-    this.data.unlockedPetSkins[petId].push(skinId);
-    this.data.selectedPetSkins[petId] = skinId;
+    this.data.unlockedPetSkins[pid].push(skinId);
+    this.data.selectedPetSkins[pid] = skinId;
     this.save();
     return true;
   }
 
   public selectPetSkin(petId: string, skinId: string): void {
-    this.data.selectedPetSkins[petId] = skinId;
+    const pid = normalizePetId(petId);
+    this.data.selectedPetSkins[pid] = skinId;
     this.save();
   }
 
@@ -537,7 +645,7 @@ export class SaveManager {
     this.save();
   }
 
-  // === GARDEN (REAL-TIME DAILY GROWTH) ===
+  // === GARDEN ===
   public refreshGardenGrowth(): void {
     const today = getTodayDateKey();
     let changed = false;

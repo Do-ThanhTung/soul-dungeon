@@ -1,4 +1,10 @@
 import type { AssetManager } from '../core/assets';
+import {
+  drawAtlasFrame,
+  drawAtlasFrameCentered,
+  pickAtlasAnimFrame,
+  pickAtlasEffectFrame
+} from '../core/atlas';
 import type { AudioManager } from '../core/audio';
 import type { Camera } from '../core/camera';
 import { circleOverlap, distSq, normalize } from '../core/collision';
@@ -21,6 +27,7 @@ import {
   getRandomWeaponWeighted,
   getSpawnableEnemies,
   getWeaponById,
+  withSelectedHeroSkill,
   type GameMode,
   type Weapon
 } from '../data';
@@ -116,9 +123,10 @@ export class DungeonScene implements Scene {
   private readonly onSkillCooldownChanged?: (ratio: number, secLeft: number) => void;
 
   private runConfig: RunConfig = {
-    heroId: 'knight',
-    skinId: 'default',
-    petId: 'cat',
+    heroId: 'c00',
+    skinId: 'skin_0',
+    skillIndex: 0,
+    petId: 'pet_name_0',
     petSkinId: 'default',
     mechId: null,
     mountId: null,
@@ -207,8 +215,9 @@ export class DungeonScene implements Scene {
         enemies: this.enemies.length,
         bullets: this.bullets.activeCount,
         heroId: this.player?.config.id ?? '',
-        sheetLoaded: Boolean(this.player && this.assets.animBank.get(this.player.config.id)),
-        sheetState: this.player ? this.assets.animBank.get(this.player.config.id)?.current ?? null : null
+        skinAtlasUrl: this.player?.skinAtlasUrl ?? '',
+        sheetLoaded: Boolean(this.player && this.assets.getAtlas(this.player.skinAtlasUrl)),
+        weaponId: this.player?.activeWeapon.id ?? ''
       }),
       spawnStressTest: (enemyCount = 60, bulletCount = 320) => {
         if (!this.room || !this.player) return;
@@ -367,11 +376,23 @@ export class DungeonScene implements Scene {
     this.hitStopCooldown = 0;
     this.playerDyingTimer = 0;
 
-    const heroCfg = getCharacterById(this.runConfig.heroId);
+    const baseHeroCfg = getCharacterById(this.runConfig.heroId);
+    const skillIdx =
+      this.runConfig.skillIndex ?? this.save.getSelectedSkillIndex(baseHeroCfg.id);
+    const heroCfg = withSelectedHeroSkill(baseHeroCfg, skillIdx);
     const heroSkin = getHeroSkin(heroCfg, this.runConfig.skinId);
+    void this.assets.preloadAtlas(heroSkin.atlasUrl, true);
+
     const startWeapon = getWeaponById(heroCfg.startingWeaponId);
     this.save.recordCodex('weapons', startWeapon.id);
-    this.player = new Player(heroCfg, startWeapon, 152, 104, heroSkin.spriteKey);
+    this.player = new Player(
+      heroCfg,
+      startWeapon,
+      152,
+      104,
+      heroSkin.spriteKey,
+      heroSkin.atlasUrl
+    );
 
     if (this.runConfig.bonusStartWeapon) {
       this.player.pickupWeapon(this.runConfig.bonusStartWeapon);
@@ -409,11 +430,12 @@ export class DungeonScene implements Scene {
       if (mt) this.player.equipMount(mt);
     }
 
-    // Spawn Pet Companion
+    // Spawn Pet Companion (with real Soul Knight 8.9.0 pet atlas!)
     const petCfg = getPetById(this.runConfig.petId);
     const petSkin = getPetSkin(petCfg, this.runConfig.petSkinId);
+    void this.assets.preloadAtlas(petSkin.atlasUrl, false);
     this.save.recordCodex('pets', petCfg.id);
-    this.pet = new PetCompanion(petCfg, petSkin.spriteKey, 136, 112);
+    this.pet = new PetCompanion(petCfg, petSkin.spriteKey, 136, 112, petSkin.atlasUrl);
 
     // Apply Pet Passives
     if (petCfg.passiveId === 'speed_10') {
@@ -1288,7 +1310,8 @@ export class DungeonScene implements Scene {
         this.audio.play('chest_open');
         this.effects.burst(node.chest.x, node.chest.y, '#ffd166', 16, 70);
         const ownedIds = this.player.weapons.map((w) => w.id);
-        const luckBonus = this.save.getBonus('chest_luck');
+        const seasonBonus = this.mode.id === 'season' ? 0.28 : 0;
+        const luckBonus = this.save.getBonus('chest_luck') + seasonBonus;
         this.pendingWeaponChoices = getChestWeaponChoices(3, this.floor, luckBonus, ownedIds);
         return true;
       }
@@ -1359,7 +1382,7 @@ export class DungeonScene implements Scene {
       }
       this.playerDyingTimer -= dt;
       this.room.update(dt);
-      this.player.update(dt, { x: 0, y: 0 }, null, this.assets);
+      this.player.update(dt, { x: 0, y: 0 }, null);
       this.effects.update(dt);
       this.camera.update(dt, this.player.x, this.player.y);
       this.updateHud(dt);
@@ -1403,7 +1426,7 @@ export class DungeonScene implements Scene {
       ? this.findNearestTargetFrom(this.player.x, this.player.y, 210)
       : this.camera.screenToWorld(this.input.mouseScreen.x, this.input.mouseScreen.y);
 
-    this.player.update(dt, moveVec, aimWorld, this.assets);
+    this.player.update(dt, moveVec, aimWorld);
     if (this.player.emittedDust) {
       this.effects.spawnDust(this.player.x, this.player.y + 5, this.player.dashTimer > 0 ? 4 : 2);
     }
@@ -2284,14 +2307,21 @@ export class DungeonScene implements Scene {
       }
     }
 
-    // Turrets & Skeletons
+    // Turrets & Summoned Skeletons (render real 8.9.0 sprite when available!)
     for (const t of this.turrets) {
       const tx = Math.round(t.x);
       const ty = Math.round(t.y);
-      const sp = this.assets.get(t.spriteKey);
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.fillRect(tx - 5, ty + 5, 10, 3);
-      if (sp) ctx.drawImage(sp, tx - 8, ty - 8, 16, 16);
+      const allyAtlas = this.assets.getAtlas(t.mobile ? 'pet/skeleton_04.json' : 'pet/vcmech.json');
+      const allyFrame = allyAtlas ? pickAtlasAnimFrame(allyAtlas, t.mobile ? 'run' : 'idle', this.portalAnimTime) : null;
+      if (allyAtlas && allyFrame) {
+        const sc = Math.min(0.55, 17 / Math.max(20, allyAtlas.cellWidth));
+        drawAtlasFrame(ctx, allyAtlas, allyFrame, tx, ty + 6, sc, false);
+      } else {
+        const sp = this.assets.get(t.spriteKey);
+        if (sp) ctx.drawImage(sp, tx - 8, ty - 8, 16, 16);
+      }
       const barW = Math.max(1, Math.round((t.life / t.maxLife) * 12));
       ctx.fillStyle = '#14111c';
       ctx.fillRect(tx - 6, ty - 10, 12, 2);
@@ -2341,10 +2371,17 @@ export class DungeonScene implements Scene {
     drawables.sort((a, b) => a.y - b.y);
     for (let i = 0; i < drawables.length; i++) drawables[i].draw();
 
-    // Orbiting Orbs / Taoist Spirit Swords
+    // Orbiting Orbs / Energy Balls / Spirit Swords (uses real skin `__*ball*` / skill effect sprites if available!)
+    const heroSkinAtlas = this.assets.getAtlas(this.player.skinAtlasUrl);
     for (const orb of this.orbs) {
       const ox = Math.round(this.player.x + Math.cos(orb.angle) * orb.radius);
       const oy = Math.round(this.player.y + Math.sin(orb.angle) * orb.radius);
+      const ballFrame = heroSkinAtlas
+        ? pickAtlasEffectFrame(heroSkinAtlas, ['ball', 'skill1', 'skill2', 'generic'], this.portalAnimTime + orb.angle, 14)
+        : null;
+      if (heroSkinAtlas && ballFrame && drawAtlasFrameCentered(ctx, heroSkinAtlas, ballFrame, ox, oy, 16, 16)) {
+        continue;
+      }
       ctx.fillStyle = orb.color;
       ctx.beginPath();
       ctx.arc(ox, oy, orb.deflectBullets ? 4 : 3.5, 0, Math.PI * 2);

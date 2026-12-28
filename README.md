@@ -72,9 +72,16 @@ npm run typecheck
   - [x] **Môi trường:** 4 biến thể gạch sàn theo hash, decal ngẫu nhiên (vết nứt, rêu, xương, nến, dây leo), bóng tường đổ 4px, đèn đuốc nhấp nháy radial gradient, cửa trượt mở mượt 0.25s.
   - [x] **Offline HTML:** `scripts/build-offline.mjs` tự động nhúng base64 toàn bộ 16 sprite sheet & atlas JSON vào `dist/soul-dungeon-offline.html` để chạy trực tiếp bằng `file://`.
 
+- [x] **Bước 6 — Soul Knight 8.9.0 Full Real Data & Sprite Pack:**
+  - [x] **Dữ liệu thật 100% từ JSON gốc (`src/data/*.json` & `public/data/*.json`):** `42 nhân vật / 815 skin / 1073 vũ khí`, `58 Pet`, `31 Mount`, bộ kỹ năng gốc đầy đủ theo từng nhân vật, hỗ trợ song ngữ **Tiếng Việt (`vi`) / Tiếng Anh (`en`)** (`src/core/i18n.ts`).
+  - [x] **Sprite Atlas Loader dùng chung (`src/core/atlas.ts`):** `loadAtlas(url)` cache theo URL (không load lại mỗi frame), cắt frame `(x, y, w, h)` và căn chuẩn tâm ô cell Unity `(x0..x0+wx, y0..y0+wy)` chân chạm đáy ô, hỗ trợ sprite hiệu ứng skin `__*` (`shield`, `ball`, `skill_0..2_effect`) và fallback mượt về sprite cũ nếu thiếu sheet.
+  - [x] **Menu chọn Nhân vật & Skin chuẩn Soul Knight (`src/scenes/select.ts`):** Grid 42 nhân vật cuộn mượt (sprite `skin_0` + tên `vi/en` + icon khoá `🔒`), trang chi tiết hiển thị đủ các skill gốc + hàng ngang các skin (`1..39` skin/nhân vật) bấm xem live preview, nút `^ Chọn` / `Đã chọn`, lưu vào `SaveManager` v3.
+  - [x] **Màn hình chọn Chế độ chơi riêng (`src/scenes/modeSelect.ts`) + Pet + Mount:** 10 chế độ (`Normal`, `Badass`, `Boss Rush`, `Trial`, `Origin`, `Season`, `Endless`, `Daily Challenge`, `Hardcore`, `Multiplayer Co-op Placeholder`), 58 Pet có HP/ATK & sprite thật, 31 Mount hiển thị sprite thật.
+  - [x] **Weapon Codex 1073 mục (`src/scenes/menu.ts`):** Đầy đủ 1073 vũ khí, lọc theo category & tìm kiếm tên `vi/en`/ID, hiển thị mô tả `intro` và sprite vũ khí thật; vũ khí rơi trong trận lọc bỏ các ID đặc biệt (`transform_`, `mount_`, `ring_`, `weapon_pet_`, `weapon_skill_`).
+
 ---
 
-## 4. Danh sách nội dung hiện có
+## 4. Danh sách nội dung hiện có (Soul Knight 8.9.0 Pack)
 
 ### 16 Nhân vật (`src/data/characters.ts` & `src/data/skills.ts`)
 1. **Hiệp Sĩ (`knight`)** — 0 Gem | HP 6, Khiên 4, NL 180, Crit 5% | *Song Súng* (8s bắn 2 đường song song, cd 20s)
