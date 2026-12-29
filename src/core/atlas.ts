@@ -89,6 +89,36 @@ export function normalizeAtlasUrl(url: string): string {
   return `./assets/${clean.replace(/^\.?\//, '')}`;
 }
 
+interface InlineAtlasRegistry {
+  strictOffline?: boolean;
+  atlases: Record<string, RawAtlasJson>;
+  textures: Record<string, string>;
+}
+
+function getInlineRegistry(): InlineAtlasRegistry | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return (window as unknown as { __INLINE_ATLAS_PACK__?: InlineAtlasRegistry }).__INLINE_ATLAS_PACK__;
+}
+
+function isStrictOfflineMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.location?.protocol === 'file:') return true;
+  return Boolean(getInlineRegistry()?.strictOffline);
+}
+
+function resolveInlineTexture(src: string): string | undefined {
+  const reg = getInlineRegistry();
+  if (!reg?.textures) return undefined;
+  if (reg.textures[src]) return reg.textures[src];
+  try {
+    const decoded = decodeURIComponent(src);
+    if (reg.textures[decoded]) return reg.textures[decoded];
+  } catch {
+    // ignore malformed URI sequence
+  }
+  return undefined;
+}
+
 function dirnameUrl(url: string): string {
   const idx = url.lastIndexOf('/');
   return idx >= 0 ? url.slice(0, idx) : '.';
@@ -98,6 +128,12 @@ function loadImageElement(src: string): Promise<HTMLImageElement | null> {
   const existing = pendingTexLoads.get(src);
   if (existing) return existing;
 
+  const inlineUri = resolveInlineTexture(src);
+  if (!inlineUri && isStrictOfflineMode()) {
+    return Promise.resolve(null);
+  }
+
+  const actualSrc = inlineUri ?? src;
   const job = new Promise<HTMLImageElement | null>((resolve) => {
     const img = new Image();
     img.onload = () => {
@@ -108,7 +144,7 @@ function loadImageElement(src: string): Promise<HTMLImageElement | null> {
       pendingTexLoads.delete(src);
       resolve(null);
     };
-    img.src = src;
+    img.src = actualSrc;
   });
   pendingTexLoads.set(src, job);
   return job;
@@ -450,12 +486,20 @@ export async function loadAtlas(
 
   const job = (async (): Promise<LoadedAtlas | null> => {
     try {
-      const res = await fetch(url);
-      if (!res.ok) {
-        failedUrls.add(url);
-        return null;
+      const inlineReg = getInlineRegistry();
+      let raw: RawAtlasJson | undefined = inlineReg?.atlases?.[url];
+      if (!raw) {
+        if (isStrictOfflineMode()) {
+          failedUrls.add(url);
+          return null;
+        }
+        const res = await fetch(url);
+        if (!res.ok) {
+          failedUrls.add(url);
+          return null;
+        }
+        raw = (await res.json()) as RawAtlasJson;
       }
-      const raw = (await res.json()) as RawAtlasJson;
       if (!raw || !raw.frames || !raw.textures || raw.textures.length === 0) {
         failedUrls.add(url);
         return null;
