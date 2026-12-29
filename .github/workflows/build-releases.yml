@@ -108,11 +108,27 @@ jobs:
           if-no-files-found: error
 
   publish-release:
-    name: Publish Release Assets (.exe & .ipa)
+    name: Publish Release Assets (.exe, .ipa & Web)
     needs: [build-windows-exe, build-ios-ipa]
     runs-on: ubuntu-latest
     steps:
-      - name: Download all built artifacts
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build Web & Offline HTML packages
+        run: |
+          npm ci
+          npm run build
+          mkdir -p release-assets
+          cp dist/soul-dungeon-offline.html release-assets/SoulDungeon-Offline.html
+          (cd dist && zip -qr ../release-assets/SoulDungeon-Web.zip .)
+
+      - name: Download Windows & iOS artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-assets
@@ -125,14 +141,53 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
-          TAG="latest-build"
-          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
-            gh release upload "$TAG" -R "$REPO" release-assets/SoulDungeon-Windows.exe release-assets/SoulDungeon-iOS.ipa --clobber
-          else
-            gh release create "$TAG" -R "$REPO" \
-              release-assets/SoulDungeon-Windows.exe \
-              release-assets/SoulDungeon-iOS.ipa \
-              --title "Soul Dungeon — Windows (.exe) & iOS (.ipa)" \
-              --notes "Automated build: SoulDungeon-Windows.exe (Windows Portable) & SoulDungeon-iOS.ipa (iOS unsigned for Sideloadly/AltStore/TrollStore)."
+          ASSETS=(
+            release-assets/SoulDungeon-Windows.exe
+            release-assets/SoulDungeon-iOS.ipa
+            release-assets/SoulDungeon-Web.zip
+            release-assets/SoulDungeon-Offline.html
+          )
+          NOTES="$(printf '%s\n' \
+            '## Soul Dungeon — Soul Knight 8.9.0 Full Pack & Game Feel' \
+            '' \
+            '### Tính năng trong bản phát hành' \
+            '- **Soul Knight 8.9.0 Full Data & Sprite Pack**: **42 nhân vật**, **815 skin**, **1.073 vũ khí** (kèm Codex đầy đủ), **58 thú cưng (pet)**, **31 thú cưỡi (mount)**, song ngữ **Tiếng Việt / Tiếng Anh**, màn chọn chế độ riêng.' \
+            '- **Animation & Game Feel**: Sprite sheet chuyển động `idle`/`run`/`dead`/`skill`, hit-stop `0.05s`, chớp trắng silhouette `60ms`, knockback, bụi chân, vỏ đạn nảy, squash & stretch, đuốc tường nhấp nháy & biến thể gạch sàn.' \
+            '- **Hệ thống Gameplay**: 7 chế độ chơi, 8 modifier, sảnh Hub + NPC + Vườn + Mech + Mount, 5 Boss nhiều phase, thành tựu, bảng xếp hạng & Save v2 tự động.' \
+            '' \
+            '### Các gói tải về (Assets)' \
+            '1. **`SoulDungeon-Windows.exe`** — Bản chạy trực tiếp (Portable) trên Windows, không cần cài đặt.' \
+            '2. **`SoulDungeon-iOS.ipa`** — Bản iOS unsigned cài qua **Sideloadly / AltStore / TrollStore / ESign**.' \
+            '3. **`SoulDungeon-Web.zip`** — Bản Web đầy đủ toàn bộ tài nguyên sprite/skin.' \
+            '4. **`SoulDungeon-Offline.html`** — Bản chơi nhanh 1 file HTML mở trực tiếp trên trình duyệt.')"
+
+          if [ "$REF_TYPE" = "tag" ] && [[ "$REF_NAME" == v* ]]; then
+            if gh release view "$REF_NAME" -R "$REPO" >/dev/null 2>&1; then
+              gh release upload "$REF_NAME" -R "$REPO" "${ASSETS[@]}" --clobber
+              gh release edit "$REF_NAME" -R "$REPO" \
+                --title "Soul Dungeon $REF_NAME — Windows (.exe), iOS (.ipa) & Web" \
+                --notes "$NOTES" \
+                --latest
+            else
+              gh release create "$REF_NAME" -R "$REPO" "${ASSETS[@]}" \
+                --title "Soul Dungeon $REF_NAME — Windows (.exe), iOS (.ipa) & Web" \
+                --notes "$NOTES" \
+                --latest
+            fi
           fi
+
+          LATEST_TAG="latest-build"
+          if gh release view "$LATEST_TAG" -R "$REPO" >/dev/null 2>&1; then
+            gh release upload "$LATEST_TAG" -R "$REPO" "${ASSETS[@]}" --clobber
+            gh release edit "$LATEST_TAG" -R "$REPO" \
+              --title "Soul Dungeon — Latest Build (.exe, .ipa & Web)" \
+              --notes "$NOTES"
+          else
+            gh release create "$LATEST_TAG" -R "$REPO" "${ASSETS[@]}" \
+              --title "Soul Dungeon — Latest Build (.exe, .ipa & Web)" \
+              --notes "$NOTES"
+          fi
+
